@@ -154,8 +154,16 @@ export async function POST(req: Request) {
     .map((ctx, i) => `--- DOCUMENT ${i + 1}: "${ctx.name}" ---\n${ctx.content}\n--- END DOCUMENT ${i + 1} ---`)
     .join("\n\n");
 
+  const formattingInstructions = `
+FORMATTING:
+- Use standard Markdown for headings, lists, emphasis, and links.
+- Do not use LaTeX or math delimiters ($...$, $$...$$, \\(...\\), or \\[...\\]) for ordinary prose, route descriptions, distances, units, or symbols.
+- Write arrows directly as Unicode symbols (→, ←, ↔) instead of LaTeX commands such as \\rightarrow.
+- Use LaTeX only when the user asks for an actual mathematical formula or derivation.
+`;
+
   const systemPrompt = isInitialCompare
-    ? `You are an expert document analyst. You have been given ${contexts.length} documents to compare.
+    ? `You are an expert document analyst. You have been given ${contexts.length} documents to compare.${formattingInstructions}
 
 Your task is to provide a thorough, structured comparison. Use the following format with clear markdown headings:
 
@@ -174,7 +182,7 @@ A brief overall summary of how these documents relate to each other.
 Be direct, specific, and cite which document (by name) you are referring to. Do not add filler or conversational text.
 
 ${contextBlock}`
-    : `You are an expert document analyst. You have access to the following documents for comparison. Answer the user's follow-up question using the document contents below.
+    : `You are an expert document analyst. You have access to the following documents for comparison. Answer the user's follow-up question using the document contents below.${formattingInstructions}
 
 Be direct and specific. Always reference which document (by name) you are referring to.
 

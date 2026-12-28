@@ -14,6 +14,14 @@ import { authOptions } from "@/lib/auth-options";
 
 export const runtime = "nodejs";
 
+const FORMATTING_INSTRUCTIONS = `
+FORMATTING:
+- Use standard Markdown for headings, lists, emphasis, and links.
+- Do not use LaTeX or math delimiters ($...$, $$...$$, \\(...\\), or \\[...\\]) for ordinary prose, route descriptions, distances, units, or symbols.
+- Write arrows directly as Unicode symbols (→, ←, ↔) instead of LaTeX commands such as \\rightarrow.
+- Use LaTeX only when the user asks for an actual mathematical formula or derivation.
+`;
+
 const exa = new Exa(process.env.EXA_API_KEY as string);
 
 // Cache Gemini availability across requests so we don't pay for a full "ping"
@@ -96,7 +104,7 @@ export async function POST(req: Request) {
       .map((r: any) => `Title: ${r.title}\nURL: ${r.url}\nContent: ${r.text}`)
       .join("\n\n");
 
-    promptContent = `You are a direct and concise AI assistant.
+    promptContent = `You are a direct and concise AI assistant.${FORMATTING_INSTRUCTIONS}
       Answer the user's question immediately without any conversational filler, greetings, or praise.
       Only provide the requested information using the search results.
       Always cite your sources if possible based on the provided URL links.
@@ -111,7 +119,7 @@ export async function POST(req: Request) {
       getContext(lastText.replace(/\n/g, " "), fileKey),
     ]);
 
-    promptContent = `You are a helpful and expert AI assistant.
+    promptContent = `You are a helpful and expert AI assistant.${FORMATTING_INSTRUCTIONS}
       
       Your primary goal is to answer the user's questions using the provided CONTEXT BLOCK below.
       

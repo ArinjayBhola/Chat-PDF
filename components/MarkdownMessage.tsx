@@ -6,6 +6,13 @@ import remarkGfm from "remark-gfm";
 
 /** Render model supplied Markdown as React elements (raw HTML stays disabled). */
 export default function MarkdownMessage({ children, className }: { children: string; className?: string }) {
+  // Models sometimes wrap ordinary symbols in math delimiters. Render common
+  // text symbols normally while leaving actual equations available to users.
+  const displayText = children.replace(/\$\\(?:rightarrow|to)\$/g, "→")
+    .replace(/\$\\(?:leftarrow|gets)\$/g, "←")
+    .replace(/\$\\leftrightarrow\$/g, "↔")
+    .replace(/\$\\Rightarrow\$/g, "⇒");
+
   return (
     <div className={className}>
       <ReactMarkdown
@@ -29,7 +36,7 @@ export default function MarkdownMessage({ children, className }: { children: str
           td: ({ children }) => <td className="border border-border px-2 py-1">{children}</td>,
         }}
       >
-        {children}
+        {displayText}
       </ReactMarkdown>
     </div>
   );
