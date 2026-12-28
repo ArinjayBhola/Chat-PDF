@@ -8,6 +8,7 @@ import { DefaultChatTransport } from "ai";
 import { Input } from "./ui/input";
 import { Button } from "./ui/button";
 import { cn } from "@/lib/utils";
+import MarkdownMessage from "./MarkdownMessage";
 import { FaArrowUp } from "react-icons/fa";
 import { LuLoaderCircle, LuGitCompareArrows, LuFileBox, LuX, LuPlus } from "react-icons/lu";
 import { IoSparklesOutline } from "react-icons/io5";
@@ -311,9 +312,9 @@ export default function CompareView({ chatIds, documents, allChats }: Props) {
                           "bg-muted text-foreground border border-border rounded-lg w-fit":
                             chatAppearance === "classic" && !isUser,
                         })}>
-                        <div className="markdown-prose whitespace-pre-wrap font-medium leading-relaxed">
+                        {isUser ? <div className="whitespace-pre-wrap font-medium leading-relaxed">{text}</div> : <MarkdownMessage className="font-medium leading-relaxed">
                           {text}
-                        </div>
+                        </MarkdownMessage>}
                       </div>
 
                       {!isUser && (

@@ -10,6 +10,7 @@ import { LuNotebook } from "react-icons/lu";
 import { usePreferences } from "./providers/PreferencesContext";
 import { saveToNotes } from "./NotesPanel";
 import toast from "react-hot-toast";
+import MarkdownMessage from "./MarkdownMessage";
 
 type Props = {
   messages: UIMessage[];
@@ -70,9 +71,9 @@ const MessageRow = React.memo(function MessageRow({
           </div>
           
           {/* Message Content */}
-          <div className="text-[15px] leading-relaxed tracking-normal text-foreground markdown-prose whitespace-pre-wrap mt-1">
+          {isUser ? <div className="text-[15px] leading-relaxed tracking-normal text-foreground whitespace-pre-wrap mt-1">{text}</div> : <MarkdownMessage className="text-[15px] leading-relaxed tracking-normal text-foreground mt-1" >
             {text}
-          </div>
+          </MarkdownMessage>}
 
           {/* Message Actions */}
           <div className="flex items-center gap-1 mt-2 opacity-0 group-hover/msg:opacity-100 transition-opacity duration-200">
