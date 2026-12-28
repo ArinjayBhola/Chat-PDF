@@ -18,7 +18,7 @@ const FORMATTING_INSTRUCTIONS = `
 FORMATTING:
 - Use standard Markdown for headings, lists, emphasis, and links.
 - Do not use LaTeX or math delimiters ($...$, $$...$$, \\(...\\), or \\[...\\]) for ordinary prose, route descriptions, distances, units, or symbols.
-- Write arrows directly as Unicode symbols (→, ←, ↔) instead of LaTeX commands such as \\rightarrow.
+- Write ordinary symbols directly as Unicode characters instead of LaTeX commands.
 - Use LaTeX only when the user asks for an actual mathematical formula or derivation.
 `;
 

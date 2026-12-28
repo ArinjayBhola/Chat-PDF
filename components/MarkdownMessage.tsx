@@ -2,21 +2,16 @@
 
 import React from "react";
 import ReactMarkdown from "react-markdown";
+import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
 
-/** Render model supplied Markdown as React elements (raw HTML stays disabled). */
 export default function MarkdownMessage({ children, className }: { children: string; className?: string }) {
-  // Models sometimes wrap ordinary symbols in math delimiters. Render common
-  // text symbols normally while leaving actual equations available to users.
-  const displayText = children.replace(/\$\\(?:rightarrow|to)\$/g, "→")
-    .replace(/\$\\(?:leftarrow|gets)\$/g, "←")
-    .replace(/\$\\leftrightarrow\$/g, "↔")
-    .replace(/\$\\Rightarrow\$/g, "⇒");
-
   return (
     <div className={className}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, remarkMath]}
+        rehypePlugins={[[rehypeKatex, { throwOnError: false, strict: "ignore" }]]}
         components={{
           h1: ({ children }) => <h1 className="mt-4 mb-2 text-xl font-bold first:mt-0">{children}</h1>,
           h2: ({ children }) => <h2 className="mt-4 mb-2 text-lg font-bold first:mt-0">{children}</h2>,
@@ -36,7 +31,7 @@ export default function MarkdownMessage({ children, className }: { children: str
           td: ({ children }) => <td className="border border-border px-2 py-1">{children}</td>,
         }}
       >
-        {displayText}
+        {children}
       </ReactMarkdown>
     </div>
   );
