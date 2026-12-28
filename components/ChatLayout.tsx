@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import FileViewer from "@/components/FileViewer";
 import ChatComponent from "@/components/ChatComponent";
 import ResizableSplit from "@/components/ResizableSplit";
@@ -26,7 +26,9 @@ type Props = {
 };
 
 export default function ChatLayout({ chat, isOwner, session, isSharedView = false }: Props) {
-  const [hideDocument, setHideDocument] = useState(false);
+  const [isDocumentOpen, setIsDocumentOpen] = useState(false);
+  const [hasOpenedDocument, setHasOpenedDocument] = useState(false);
+  const [isMobileLayout, setIsMobileLayout] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [isNotesOpen, setIsNotesOpen] = useState(false);
   const [isMindMapOpen, setIsMindMapOpen] = useState(false);
@@ -46,8 +48,23 @@ export default function ChatLayout({ chat, isOwner, session, isSharedView = fals
   const { refreshViewer, refreshKeys } = useViewer();
   const currentRefreshKey = refreshKeys[chat.id] || 0;
 
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 1023px)");
+    const updateLayout = () => setIsMobileLayout(media.matches);
+    updateLayout();
+    media.addEventListener("change", updateLayout);
+    return () => media.removeEventListener("change", updateLayout);
+  }, []);
+
   const handleNoteAdded = () => {
     setNotesRefreshKey((prev) => prev + 1);
+  };
+
+  const toggleDocument = () => {
+    const nextIsOpen = !isDocumentOpen;
+    if (nextIsOpen) setHasOpenedDocument(true);
+    setIsDocumentOpen(nextIsOpen);
+    setActiveMobileTab(nextIsOpen ? "file" : "chat");
   };
 
   const handleSelectionAction = (action: SelectionAction, text: string) => {
@@ -126,17 +143,17 @@ export default function ChatLayout({ chat, isOwner, session, isSharedView = fals
       <Button
         variant="ghost"
         size="sm"
-        onClick={() => setHideDocument(!hideDocument)}
+        onClick={toggleDocument}
         className={cn(
             "flex items-center gap-2 h-8 px-2.5 sm:px-3 rounded-lg transition-all duration-200 active:scale-95",
-            hideDocument
+            !isDocumentOpen
                 ? "text-primary bg-primary/10"
                 : "text-muted-foreground hover:text-foreground hover:bg-muted/80"
         )}
-        title={hideDocument ? "Show Document" : "Hide Document"}
+        title={isDocumentOpen ? "Close Document" : "Open Document"}
       >
-        {hideDocument ? <LuFileBox className="w-4 h-4" /> : <LuFileX className="w-4 h-4" />}
-        <span className="hidden sm:inline text-xs font-semibold">{hideDocument ? "Show File" : "Hide File"}</span>
+        {isDocumentOpen ? <LuFileX className="w-4 h-4" /> : <LuFileBox className="w-4 h-4" />}
+        <span className="hidden sm:inline text-xs font-semibold">{isDocumentOpen ? "Close File" : "Open File"}</span>
       </Button>
     </div>
   );
@@ -149,7 +166,11 @@ export default function ChatLayout({ chat, isOwner, session, isSharedView = fals
           <div className="px-4 py-3 border-b border-border bg-background/80 backdrop-blur-md sticky top-0 z-30 flex justify-between items-center shadow-sm text-foreground">
             <div className="flex bg-muted p-1 rounded-xl w-40 h-9">
               <button
-                onClick={() => setActiveMobileTab("file")}
+                onClick={() => {
+                  setHasOpenedDocument(true);
+                  setIsDocumentOpen(true);
+                  setActiveMobileTab("file");
+                }}
                 className={cn(
                     "flex-1 rounded-lg text-xs font-semibold py-1.5 transition-all duration-200",
                     activeMobileTab === "file"
@@ -160,7 +181,10 @@ export default function ChatLayout({ chat, isOwner, session, isSharedView = fals
                 File
               </button>
               <button
-                onClick={() => setActiveMobileTab("chat")}
+                onClick={() => {
+                  setIsDocumentOpen(false);
+                  setActiveMobileTab("chat");
+                }}
                 className={cn(
                     "flex-1 rounded-lg text-xs font-semibold py-1.5 transition-all duration-200",
                     activeMobileTab === "chat"
@@ -177,7 +201,7 @@ export default function ChatLayout({ chat, isOwner, session, isSharedView = fals
           <div className="flex-1 relative overflow-hidden">
             <div className={cn("absolute inset-0 transition-all duration-300", activeMobileTab === "file" ? "opacity-100 translate-x-0 z-10" : "opacity-0 -translate-x-full -z-10 pointer-events-none")}>
               <div className="w-full h-full p-2 bg-background document-viewer-container">
-                {fileDeleted ? (
+                {!hasOpenedDocument || !isMobileLayout ? null : fileDeleted ? (
                   <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-border bg-muted/20 p-6 text-center text-sm text-muted-foreground">
                     This file was deleted from your Library. Your chat history is still available.
                   </div>
@@ -229,11 +253,24 @@ export default function ChatLayout({ chat, isOwner, session, isSharedView = fals
 
         <div className="flex-1 overflow-hidden flex">
             <div className="flex-1 flex flex-col h-full min-w-0 relative">
-                <ResizableSplit
-                  hideLeft={hideDocument}
+              <ResizableSplit
+                  hideRight={!isDocumentOpen}
                   leftPanel={
-                    <div className="w-full h-full overflow-hidden border-r border-border bg-muted/30 document-viewer-container">
-                      {fileDeleted ? (
+                    <div className="w-full h-full min-w-0 bg-background">
+                      <ChatComponent
+                        chatId={chat.id}
+                        isOwner={isOwner}
+                        isShared={chat.isShared === "true"}
+                        sharePermission={chat.sharePermission as "view" | "edit"}
+                        onNoteAdded={handleNoteAdded}
+                        isSharedView={isSharedView}
+                        pdfStatus={chat.pdfStatus}
+                      />
+                    </div>
+                  }
+                  rightPanel={
+                    <div className="w-full h-full overflow-hidden border-l border-border bg-muted/30 document-viewer-container">
+                      {!hasOpenedDocument || isMobileLayout ? null : fileDeleted ? (
                         <div className="flex h-full items-center justify-center p-8 text-center text-sm text-muted-foreground">
                           This file was deleted from your Library.<br />Your chat history is still available.
                         </div>
@@ -247,27 +284,9 @@ export default function ChatLayout({ chat, isOwner, session, isSharedView = fals
                       )}
                     </div>
                   }
-                  rightPanel={
-                    <div className={cn(
-                      "w-full h-full bg-background flex flex-col",
-                      hideDocument
-                        ? "max-w-5xl mx-auto border-x border-border"
-                        : "border-l border-border z-10"
-                    )}>
-                      <ChatComponent
-                        chatId={chat.id}
-                        isOwner={isOwner}
-                        isShared={chat.isShared === "true"}
-                        sharePermission={chat.sharePermission as "view" | "edit"}
-                        onNoteAdded={handleNoteAdded}
-                        isSharedView={isSharedView}
-                        pdfStatus={chat.pdfStatus}
-                      />
-                    </div>
-                  }
-                  defaultLeftWidth={60}
-                  minLeftWidth={30}
-                  minRightWidth={30}
+                  defaultLeftWidth={65}
+                  minLeftWidth={35}
+                  minRightWidth={25}
                   storageKey={`chat-split-${chat.id}`}
                 />
             </div>

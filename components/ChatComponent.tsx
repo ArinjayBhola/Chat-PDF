@@ -1,10 +1,9 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import { useChat } from "@ai-sdk/react";
 import { useSession } from "next-auth/react";
 import { DefaultChatTransport } from "ai";
-import { Input } from "./ui/input";
 import { Button } from "./ui/button";
 import MessageList from "./MessageList";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -48,6 +47,16 @@ export default function ChatComponent({
   const [input, setInput] = useState("");
   const [webSearch, setWebSearch] = useState(false);
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const textarea = inputRef.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    const maxHeight = 156;
+    textarea.style.height = `${Math.min(textarea.scrollHeight, maxHeight)}px`;
+    textarea.style.overflowY = textarea.scrollHeight > maxHeight ? "auto" : "hidden";
+  }, [input]);
 
   // Poll for status update if it's processing
   useEffect(() => {
@@ -371,12 +380,20 @@ export default function ChatComponent({
               <FiGlobe className="h-4 w-4" />
             </button>
 
-            <Input
+            <textarea
+              ref={inputRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  e.currentTarget.form?.requestSubmit();
+                }
+              }}
+              rows={1}
               disabled={isBusy || !canChat || pdfStatus === "PROCESSING"}
               placeholder={!canChat ? "Chatting is disabled..." : (pdfStatus === "PROCESSING" ? "Document is processing..." : (webSearch ? "Ask using live web data…" : "Ask a question about your document…"))}
-              className="flex-1 bg-transparent border-none focus-visible:ring-0 text-[15px] px-2 shadow-none focus-visible:border-none focus-visible:ring-offset-0 placeholder:text-muted-foreground/60"
+              className="min-h-6 max-h-[156px] min-w-0 flex-1 resize-none overflow-y-hidden bg-transparent border-none outline-none text-[15px] leading-6 px-2 py-1 shadow-none placeholder:text-muted-foreground/60 custom-scrollbar"
             />
 
             {/* Send button */}

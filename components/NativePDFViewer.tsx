@@ -4,17 +4,19 @@ import React, { useState, useEffect } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/esm/Page/AnnotationLayer.css";
 import "react-pdf/dist/esm/Page/TextLayer.css";
-import { LuChevronLeft, LuChevronRight, LuPlus, LuMinus, LuRotateCw } from "react-icons/lu";
+import { LuChevronLeft, LuChevronRight, LuPlus, LuMinus, LuRotateCw, LuDownload } from "react-icons/lu";
 import { cn } from "@/lib/utils";
 
 // Initialization is handled inside the component
 
 interface Props {
   url: string;
+  downloadUrl: string;
+  fileName: string;
   refreshKey?: number;
 }
 
-export default function NativePDFViewer({ url, refreshKey = 0 }: Props) {
+export default function NativePDFViewer({ url, downloadUrl, fileName, refreshKey = 0 }: Props) {
   const [numPages, setNumPages] = useState<number | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
   const [scale, setScale] = useState(1.0);
@@ -113,6 +115,15 @@ export default function NativePDFViewer({ url, refreshKey = 0 }: Props) {
           >
             <LuRotateCw className="w-4 h-4" />
           </button>
+          <a
+            href={downloadUrl}
+            download={fileName}
+            className="p-1.5 hover:bg-muted rounded-md transition-colors"
+            title="Download document"
+            aria-label="Download document"
+          >
+            <LuDownload className="w-4 h-4" />
+          </a>
         </div>
       </div>
 

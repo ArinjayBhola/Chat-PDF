@@ -90,7 +90,8 @@ const FileViewer = ({ file_url, file_name, file_key, refreshKey = 0 }: Props) =>
 
   if (category === "pdf") {
     const proxyUrl = `/api/pdf-proxy?key=${encodeURIComponent(file_key || "")}`;
-    return <NativePDFViewer key={refreshKey} url={proxyUrl} />;
+    const downloadUrl = `${proxyUrl}&download=1&name=${encodeURIComponent(file_name)}`;
+    return <NativePDFViewer key={refreshKey} url={proxyUrl} downloadUrl={downloadUrl} fileName={file_name} />;
   }
 
   // Other documents (DOCX, XLSX, PPTX)

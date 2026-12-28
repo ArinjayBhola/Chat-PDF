@@ -12,6 +12,7 @@ type Props = {
   storageKey?: string;
   className?: string;
   hideLeft?: boolean;
+  hideRight?: boolean;
 };
 
 const ResizableSplit = ({
@@ -23,6 +24,7 @@ const ResizableSplit = ({
   storageKey,
   className,
   hideLeft = false,
+  hideRight = false,
 }: Props) => {
   const [leftWidth, setLeftWidth] = useState(defaultLeftWidth);
   const [isDragging, setIsDragging] = useState(false);
@@ -115,12 +117,12 @@ const ResizableSplit = ({
       {/* Left Panel */}
       <div
         className={cn("h-full overflow-hidden", hideLeft ? "hidden" : "block")}
-        style={{ width: `${leftWidth}%` }}>
+        style={{ width: hideLeft ? "0%" : hideRight ? "100%" : `${leftWidth}%` }}>
         {leftPanel}
       </div>
 
       {/* Draggable Divider */}
-      {!hideLeft && (
+      {!hideLeft && !hideRight && (
         <div
           className={cn(
             "relative w-1 h-full bg-border cursor-col-resize flex-shrink-0 group",
@@ -144,8 +146,8 @@ const ResizableSplit = ({
 
       {/* Right Panel */}
       <div
-        className="h-full overflow-hidden transition-none"
-        style={{ width: hideLeft ? "100%" : `${100 - leftWidth}%` }}>
+        className={cn("h-full overflow-hidden transition-none", hideRight && "hidden")}
+        style={{ width: hideLeft ? "100%" : hideRight ? "0%" : `${100 - leftWidth}%` }}>
         {rightPanel}
       </div>
     </div>

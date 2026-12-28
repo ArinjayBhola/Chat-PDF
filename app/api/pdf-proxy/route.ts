@@ -16,6 +16,11 @@ const s3Client = new S3Client({
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const fileKey = searchParams.get("key");
+  const shouldDownload = searchParams.get("download") === "1";
+  const requestedFileName = searchParams.get("name") || fileKey || "document.pdf";
+  const safeFileName = requestedFileName.replace(/[\\/\r\n\0]/g, "_").slice(0, 180) || "document.pdf";
+  const fallbackFileName = safeFileName.replace(/[^\x20-\x7E]/g, "_").replace(/["\\]/g, "_");
+  const encodedFileName = encodeURIComponent(safeFileName).replace(/[!'()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
 
   if (!fileKey) {
     return NextResponse.json({ error: "Missing file key" }, { status: 400 });
@@ -44,7 +49,7 @@ export async function GET(req: NextRequest) {
     return new NextResponse(Buffer.from(bytes), {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `inline; filename="${fileKey}"`,
+        "Content-Disposition": `${shouldDownload ? "attachment" : "inline"}; filename="${fallbackFileName}"; filename*=UTF-8''${encodedFileName}`,
         "Cache-Control": "private, no-store",
       },
     });
