@@ -9,7 +9,7 @@ import { redirect } from "next/navigation";
 import React from "react";
 import MobileNav from "@/components/MobileNav";
 import UserMenu from "@/components/UserMenu";
-import { checkSubscription } from "@/lib/subscription";
+import { checkSubscriptionForUser } from "@/lib/subscription";
 import ThemeToggle from "@/components/ThemeToggle";
 
 type Props = {
@@ -25,11 +25,11 @@ const ChatLayout = async ({ children }: Props) => {
 
   const [_chats, isPro] = await Promise.all([
     db
-      .select()
+      .select({ id: chats.id, fileName: chats.fileName, folderId: chats.folderId, isPinned: chats.isPinned })
       .from(chats)
       .where(eq(chats.userId, session.user.id))
       .orderBy(desc(chats.createdAt)),
-    checkSubscription(),
+    checkSubscriptionForUser(session.user.id),
   ]);
 
   return (

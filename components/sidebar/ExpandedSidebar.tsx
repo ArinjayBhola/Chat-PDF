@@ -3,7 +3,7 @@ import React, { memo, useState } from "react";
 import { FaPlus } from "react-icons/fa";
 import { Button } from "../ui/button";
 import { cn } from "@/lib/utils";
-import { DrizzleChat, DrizzleFolder } from "@/lib/db/schema";
+import { ChatListItem, DrizzleFolder } from "@/lib/db/schema";
 import SidebarHeader from "./SidebarHeader";
 import SidebarFooter from "./SidebarFooter";
 import FileUpload from "../FileUpload";
@@ -22,7 +22,7 @@ import CreateFolderDialog from "./CreateFolderDialog";
 type Props = {
   className?: string;
   onToggle: () => void;
-  chats: DrizzleChat[];
+  chats: ChatListItem[];
   chatId: string;
   isPro: boolean;
   onDeleteChat: (e: React.MouseEvent, chatId: string, chatName: string) => void;
@@ -80,8 +80,8 @@ const ExpandedSidebar = memo(({ className, onToggle, chats, chatId, isPro, onDel
   };
 
   const handleTogglePin = async (pinChatId: string, isPinned: boolean) => {
-    const previousChats = queryClient.getQueryData<DrizzleChat[]>(["chats-list"]);
-    queryClient.setQueryData<DrizzleChat[]>(["chats-list"], (old) =>
+    const previousChats = queryClient.getQueryData<ChatListItem[]>(["chats-list"]);
+    queryClient.setQueryData<ChatListItem[]>(["chats-list"], (old) =>
       old?.map((c) => (c.id === pinChatId ? { ...c, isPinned: isPinned ? "true" : "false" } : c))
     );
     try {

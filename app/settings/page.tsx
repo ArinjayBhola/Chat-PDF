@@ -6,7 +6,7 @@ import { chats, userSubscriptions } from "@/lib/db/schema";
 import { users, accounts } from "@/lib/db/auth-schema";
 import { and, eq } from "drizzle-orm";
 import SettingsClient from "@/components/SettingsClient";
-import { checkSubscription } from "@/lib/subscription";
+import { isSubscriptionActive } from "@/lib/subscription";
 
 import Navbar from "@/components/Navbar";
 import Link from "next/link";
@@ -20,34 +20,21 @@ export default async function SettingsPage() {
     return redirect("/sign-in");
   }
 
-  // Fetch subscription details
-  const isPro = await checkSubscription();
-  const subData = await db
-    .select()
-    .from(userSubscriptions)
-    .where(eq(userSubscriptions.userId, session.user.id))
-    .limit(1);
-
+  const [subData, userRow, googleAccount, userChats] = await Promise.all([
+    db.select({
+      dodoPaymentId: userSubscriptions.dodoPaymentId,
+      dodoSubscriptionId: userSubscriptions.dodoSubscriptionId,
+      subscriptionEndDate: userSubscriptions.subscriptionEndDate,
+      status: userSubscriptions.status,
+    }).from(userSubscriptions).where(eq(userSubscriptions.userId, session.user.id)).limit(1),
+    db.select({ password: users.password }).from(users).where(eq(users.id, session.user.id)).limit(1),
+    db.select({ userId: accounts.userId }).from(accounts).where(and(eq(accounts.userId, session.user.id), eq(accounts.provider, "google"))).limit(1),
+    db.select({ id: chats.id }).from(chats).where(eq(chats.userId, session.user.id)),
+  ]);
+  const isPro = isSubscriptionActive(subData[0]);
   const expiryDate = subData[0]?.subscriptionEndDate || null;
-
-  // Determine if this is a credentials account (Google/OAuth accounts have no password)
-  const userRow = await db
-    .select({ password: users.password })
-    .from(users)
-    .where(eq(users.id, session.user.id))
-    .limit(1);
   const hasPassword = !!userRow[0]?.password;
-
-  // Is a Google account already linked?
-  const googleAccount = await db
-    .select({ userId: accounts.userId })
-    .from(accounts)
-    .where(and(eq(accounts.userId, session.user.id), eq(accounts.provider, "google")))
-    .limit(1);
   const hasGoogle = googleAccount.length > 0;
-
-  // Fetch chats
-  const userChats = await db.select({ id: chats.id }).from(chats).where(eq(chats.userId, session.user.id));
   const isAuth = !!session?.user;
 
   return (

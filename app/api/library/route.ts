@@ -9,7 +9,11 @@ import { NextResponse } from "next/server";
 export async function GET() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const files = await db.select().from(chats).where(and(eq(chats.userId, session.user.id), eq(chats.fileDeleted, "false"))).orderBy(chats.createdAt);
+  const files = await db
+    .select({ id: chats.id, fileName: chats.fileName, createdAt: chats.createdAt, pdfStatus: chats.pdfStatus })
+    .from(chats)
+    .where(and(eq(chats.userId, session.user.id), eq(chats.fileDeleted, "false")))
+    .orderBy(chats.createdAt);
   return NextResponse.json(files);
 }
 

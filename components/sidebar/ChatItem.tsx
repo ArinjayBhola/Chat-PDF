@@ -4,7 +4,7 @@ import Link from "next/link";
 import { FiFileText, FiImage, FiTrash, FiEdit2 } from "react-icons/fi";
 import { LuFileSpreadsheet, LuPresentation, LuFileText, LuPin, LuPinOff } from "react-icons/lu";
 import { cn } from "@/lib/utils";
-import { DrizzleChat } from "@/lib/db/schema";
+import { ChatListItem } from "@/lib/db/schema";
 import axios from "axios";
 import { toast } from "react-hot-toast";
 import { useQueryClient } from "@tanstack/react-query";
@@ -60,7 +60,7 @@ export const ChatItem = memo(
     onDelete,
     onTogglePin,
   }: {
-    chat: DrizzleChat;
+    chat: ChatListItem;
     isActive: boolean;
     onDelete: (e: React.MouseEvent, chatId: string, chatName: string) => void;
     onTogglePin?: (chatId: string, isPinned: boolean) => void;
@@ -187,7 +187,7 @@ export const ChatItem = memo(
 );
 ChatItem.displayName = "ChatItem";
 
-export const CollapsedChatItem = memo(({ chat, isActive }: { chat: DrizzleChat; isActive: boolean }) => (
+export const CollapsedChatItem = memo(({ chat, isActive }: { chat: ChatListItem; isActive: boolean }) => (
   <Link
     key={chat.id}
     href={`/chat/${chat.id}`}

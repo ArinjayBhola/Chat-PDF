@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { DrizzleChat } from "@/lib/db/schema";
+import { ChatListItem } from "@/lib/db/schema";
 import { cn } from "@/lib/utils";
 import { LuGitCompareArrows, LuFileBox, LuCheck, LuLoaderCircle } from "react-icons/lu";
 import { useRouter } from "next/navigation";
@@ -18,7 +18,7 @@ import { useRouter } from "next/navigation";
 interface CompareDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  chats: DrizzleChat[];
+  chats: ChatListItem[];
 }
 
 export function CompareDialog({ open, onOpenChange, chats }: CompareDialogProps) {

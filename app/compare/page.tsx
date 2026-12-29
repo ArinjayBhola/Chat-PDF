@@ -29,7 +29,7 @@ const ComparePage = async ({
 
   // Fetch all user chats (for add document feature)
   const allChats = await db
-    .select()
+    .select({ id: chats.id, fileName: chats.fileName, isPinned: chats.isPinned, folderId: chats.folderId })
     .from(chats)
     .where(eq(chats.userId, session.user.id))
     .orderBy(desc(chats.createdAt));

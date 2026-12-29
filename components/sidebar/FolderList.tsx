@@ -1,6 +1,6 @@
 // UI REDESIGN
 import React, { memo, useMemo, useState, useCallback, useEffect } from "react";
-import { DrizzleChat, DrizzleFolder } from "@/lib/db/schema";
+import { ChatListItem, DrizzleFolder } from "@/lib/db/schema";
 import FolderItem from "./FolderItem";
 import { ChatItem } from "./ChatItem";
 import { useQueryClient } from "@tanstack/react-query";
@@ -11,7 +11,7 @@ import { LuPin } from "react-icons/lu";
 
 type Props = {
   folders: DrizzleFolder[];
-  chats: DrizzleChat[];
+  chats: ChatListItem[];
   chatId: string;
   searchQuery: string;
   onDeleteChat: (e: React.MouseEvent, chatId: string, chatName: string) => void;
@@ -51,9 +51,9 @@ const FolderList = memo(({ folders, chats, chatId, searchQuery, onDeleteChat, on
 
   // Split into pinned and unpinned, then group unpinned by folderId
   const { pinnedChats, folderChatsMap, uncategorizedChats } = useMemo(() => {
-    const pinned: DrizzleChat[] = [];
-    const map = new Map<string, DrizzleChat[]>();
-    const uncategorized: DrizzleChat[] = [];
+    const pinned: ChatListItem[] = [];
+    const map = new Map<string, ChatListItem[]>();
+    const uncategorized: ChatListItem[] = [];
 
     for (const chat of filteredChats) {
       if (chat.isPinned === "true") {
@@ -97,10 +97,10 @@ const FolderList = memo(({ folders, chats, chatId, searchQuery, onDeleteChat, on
 
   // Optimistic move with rollback
   const handleMoveChat = useCallback(async (moveChatId: string, folderId: string | null) => {
-    const previousChats = queryClient.getQueryData<DrizzleChat[]>(["chats-list"]);
+    const previousChats = queryClient.getQueryData<ChatListItem[]>(["chats-list"]);
 
     // Optimistic update
-    queryClient.setQueryData<DrizzleChat[]>(["chats-list"], (old) =>
+    queryClient.setQueryData<ChatListItem[]>(["chats-list"], (old) =>
       old?.map((c) => (c.id === moveChatId ? { ...c, folderId } : c))
     );
 

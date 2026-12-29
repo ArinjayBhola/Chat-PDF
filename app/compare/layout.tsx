@@ -11,7 +11,7 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { FaBars } from "react-icons/fa";
 import UserMenu from "@/components/UserMenu";
-import { checkSubscription } from "@/lib/subscription";
+import { checkSubscriptionForUser } from "@/lib/subscription";
 import ThemeToggle from "@/components/ThemeToggle";
 
 type Props = {
@@ -25,12 +25,14 @@ const CompareLayout = async ({ children }: Props) => {
     return redirect("/sign-in");
   }
 
-  const _chats = await db
-    .select()
-    .from(chats)
-    .where(eq(chats.userId, session.user.id))
-    .orderBy(desc(chats.createdAt));
-  const isPro = await checkSubscription();
+  const [_chats, isPro] = await Promise.all([
+    db
+      .select({ id: chats.id, fileName: chats.fileName, folderId: chats.folderId, isPinned: chats.isPinned })
+      .from(chats)
+      .where(eq(chats.userId, session.user.id))
+      .orderBy(desc(chats.createdAt)),
+    checkSubscriptionForUser(session.user.id),
+  ]);
 
   return (
     <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-background text-foreground md:flex-row">

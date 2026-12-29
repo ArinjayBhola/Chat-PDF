@@ -42,6 +42,7 @@ export const chats = pgTable("chats", {
 }));
 
 export type DrizzleChat = typeof chats.$inferSelect;
+export type ChatListItem = Pick<DrizzleChat, "id" | "fileName" | "isPinned" | "folderId">;
 
 export const messages = pgTable("messages", {
   id: uuid("id").primaryKey(),

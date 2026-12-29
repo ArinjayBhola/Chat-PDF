@@ -5,7 +5,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import axios from "axios";
-import { DrizzleChat, DrizzleFolder } from "@/lib/db/schema";
+import { ChatListItem, DrizzleFolder } from "@/lib/db/schema";
 import { cn } from "@/lib/utils";
 import {
   LuSearch,
@@ -40,7 +40,7 @@ export default function CommandPalette() {
   const { theme, setTheme } = useTheme();
 
   // Fetch chats and folders for navigation
-  const { data: chats = [] } = useQuery<DrizzleChat[]>({
+  const { data: chats = [] } = useQuery<ChatListItem[]>({
     queryKey: ["chats-list"],
     queryFn: async () => {
       const res = await axios.get("/api/chats");
@@ -48,6 +48,7 @@ export default function CommandPalette() {
     },
     staleTime: 30 * 1000,
     refetchOnWindowFocus: false,
+    enabled: isOpen,
   });
 
   const { data: folders = [] } = useQuery<DrizzleFolder[]>({
@@ -58,6 +59,7 @@ export default function CommandPalette() {
     },
     staleTime: 30 * 1000,
     refetchOnWindowFocus: false,
+    enabled: isOpen,
   });
 
   const close = useCallback(() => {

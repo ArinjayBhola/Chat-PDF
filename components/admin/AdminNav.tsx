@@ -20,7 +20,7 @@ export default function AdminNav() {
       {links.map(({ href, label, icon: Icon }) => {
         const active = path === href;
         return (
-          <Link key={href} href={href} prefetch={false} aria-current={active ? "page" : undefined}
+          <Link key={href} href={href} aria-current={active ? "page" : undefined}
             className={`group inline-flex min-h-10 shrink-0 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors lg:w-full ${active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>
             <Icon aria-hidden="true" size={17} strokeWidth={active ? 2.2 : 1.8} />
             <span className="whitespace-nowrap">{label}</span>

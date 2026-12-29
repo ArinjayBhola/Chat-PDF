@@ -19,7 +19,7 @@ import { usePreferences } from "./providers/PreferencesContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { useRouter } from "next/navigation";
-import { DrizzleChat } from "@/lib/db/schema";
+import { ChatListItem } from "@/lib/db/schema";
 
 type DocInfo = {
   id: string;
@@ -29,7 +29,7 @@ type DocInfo = {
 type Props = {
   chatIds: string[];
   documents: DocInfo[];
-  allChats: DrizzleChat[];
+  allChats: ChatListItem[];
 };
 
 export default function CompareView({ chatIds, documents, allChats }: Props) {

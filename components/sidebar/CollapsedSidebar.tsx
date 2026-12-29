@@ -4,7 +4,7 @@ import Link from "next/link";
 import { FaBars, FaPlus } from "react-icons/fa";
 import { IoMdHome } from "react-icons/io";
 import { cn } from "@/lib/utils";
-import { DrizzleChat } from "@/lib/db/schema";
+import { ChatListItem } from "@/lib/db/schema";
 import ThemeToggle from "../ThemeToggle";
 import FileUpload from "../FileUpload";
 import { RiLoader2Fill } from "react-icons/ri";
@@ -14,7 +14,7 @@ import { CompareDialog } from "../CompareDialog";
 type Props = {
   className?: string;
   onToggle: () => void;
-  chats: DrizzleChat[];
+  chats: ChatListItem[];
   chatId: string;
   isPro: boolean;
 };

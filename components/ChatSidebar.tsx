@@ -1,7 +1,7 @@
 // UI REDESIGN
 "use client";
 
-import { DrizzleChat } from "@/lib/db/schema";
+import { ChatListItem } from "@/lib/db/schema";
 import React, { useState, useMemo, memo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import DeleteChatModal from "./DeleteChatModal";
@@ -14,7 +14,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { showUndoToast } from "./UndoToast";
 
 type Props = {
-  chats: DrizzleChat[];
+  chats: ChatListItem[];
   chatId?: string;
   className?: string;
   isPro: boolean;
@@ -32,7 +32,7 @@ const ChatSidebar = ({ chats: initialChats, chatId: propChatId, className, isPro
   const [deleteName, setDeleteName] = useState<string>("");
 
   // Use React Query for chats with server data as initial
-  const { data: chats = initialChats } = useQuery<DrizzleChat[]>({
+  const { data: chats = initialChats } = useQuery<ChatListItem[]>({
     queryKey: ["chats-list"],
     queryFn: async () => {
       const res = await axios.get("/api/chats");
@@ -62,10 +62,10 @@ const ChatSidebar = ({ chats: initialChats, chatId: propChatId, className, isPro
     const deletingChatName = deleteName;
 
     // Snapshot current cache for rollback
-    const previousChats = queryClient.getQueryData<DrizzleChat[]>(["chats-list"]);
+    const previousChats = queryClient.getQueryData<ChatListItem[]>(["chats-list"]);
 
     // Optimistically remove chat from cache
-    queryClient.setQueryData<DrizzleChat[]>(["chats-list"], (old) =>
+    queryClient.setQueryData<ChatListItem[]>(["chats-list"], (old) =>
       old?.filter((c) => c.id !== deletingChatId)
     );
 

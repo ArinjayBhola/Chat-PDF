@@ -12,7 +12,7 @@ export async function GET() {
   }
 
   const userChats = await db
-    .select()
+    .select({ id: chats.id, fileName: chats.fileName, isPinned: chats.isPinned, folderId: chats.folderId })
     .from(chats)
     .where(eq(chats.userId, session.user.id))
     .orderBy(desc(chats.createdAt));

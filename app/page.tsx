@@ -6,13 +6,13 @@ import { authOptions } from "@/lib/auth-options";
 import FileUpload from "@/components/FileUpload";
 import { MdLogin } from "react-icons/md";
 import { FaGithub } from "react-icons/fa";
-import { checkSubscription } from "@/lib/subscription";
+import { checkSubscriptionForUser } from "@/lib/subscription";
 import UpgradeButton from "@/components/UpgradeButton";
 import PricingSection from "@/components/PricingSection";
 import PaymentSuccessHandler from "@/components/PaymentSuccessHandler";
 import { db } from "@/lib/db";
 import { chats } from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import Navbar from "@/components/Navbar";
 
 export default async function Home({
@@ -26,12 +26,15 @@ export default async function Home({
   const resolvedSearchParams = await searchParams;
   const paymentStatus = resolvedSearchParams.payment as string | undefined;
 
-  const isPro = await checkSubscription();
-
+  let isPro = false;
   let chatCount = 0;
   if (session?.user?.id) {
-    const _chats = await db.select().from(chats).where(eq(chats.userId, session.user.id));
-    chatCount = _chats.length;
+    const [subscriptionStatus, countResult] = await Promise.all([
+      checkSubscriptionForUser(session.user.id),
+      db.select({ total: count() }).from(chats).where(eq(chats.userId, session.user.id)),
+    ]);
+    isPro = subscriptionStatus;
+    chatCount = countResult[0]?.total ?? 0;
   }
 
   return (

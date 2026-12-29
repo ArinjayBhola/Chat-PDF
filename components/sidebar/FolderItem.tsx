@@ -2,7 +2,7 @@
 import React, { memo, useState } from "react";
 import { LuChevronDown, LuFolder, LuFolderOpen, LuTrash2, LuPencil } from "react-icons/lu";
 import { cn } from "@/lib/utils";
-import { DrizzleChat, DrizzleFolder } from "@/lib/db/schema";
+import { ChatListItem, DrizzleFolder } from "@/lib/db/schema";
 import { ChatItem } from "./ChatItem";
 import { useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
@@ -11,7 +11,7 @@ import { showUndoToast } from "../UndoToast";
 
 type Props = {
   folder: DrizzleFolder;
-  chats: DrizzleChat[];
+  chats: ChatListItem[];
   chatId: string;
   isExpanded: boolean;
   onToggleExpand: () => void;
@@ -78,13 +78,13 @@ const FolderItem = memo(({
 
     // Snapshot caches for rollback
     const previousFolders = queryClient.getQueryData<DrizzleFolder[]>(["folders-list"]);
-    const previousChats = queryClient.getQueryData<DrizzleChat[]>(["chats-list"]);
+    const previousChats = queryClient.getQueryData<ChatListItem[]>(["chats-list"]);
 
     // Optimistically remove folder and uncategorize its chats
     queryClient.setQueryData<DrizzleFolder[]>(["folders-list"], (old) =>
       old?.filter((f) => f.id !== folder.id)
     );
-    queryClient.setQueryData<DrizzleChat[]>(["chats-list"], (old) =>
+    queryClient.setQueryData<ChatListItem[]>(["chats-list"], (old) =>
       old?.map((c) => (c.folderId === folder.id ? { ...c, folderId: null } : c))
     );
 

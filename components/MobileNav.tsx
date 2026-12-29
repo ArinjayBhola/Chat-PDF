@@ -6,9 +6,10 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { FaBars } from "react-icons/fa";
 import ChatSidebar from "@/components/ChatSidebar";
+import { ChatListItem } from "@/lib/db/schema";
 
 interface Props {
-  chats: any[];
+  chats: ChatListItem[];
   isPro: boolean;
 }
 
