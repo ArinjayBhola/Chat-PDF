@@ -129,6 +129,39 @@
 html, body { min-height: 100%; }
 body { letter-spacing: -0.012em; }
 
+/* Auth screens keep their complete forms inside the viewport. */
+.auth-page { min-height: 100svh; }
+.auth-form { margin-inline: auto; }
+.auth-form input:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 45%, transparent) !important;
+}
+.auth-provider-button { border-color: var(--border); }
+.auth-provider-button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--ring) 45%, var(--border));
+  background-color: var(--secondary);
+}
+.auth-primary-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+.auth-password-toggle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+@media (max-height: 700px) {
+  .auth-page > section { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+  .auth-page > section > div:first-child { margin-bottom: 0.5rem; }
+  .auth-form .auth-heading { margin-bottom: 0.75rem; }
+  .auth-form .auth-divider { margin-bottom: 1rem; }
+  .auth-form input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]) { height: 2.25rem; }
+}
+@media (min-width: 768px) and (min-height: 600px) {
+  .auth-page { height: 100dvh; overflow: hidden; }
+  .auth-page > aside { height: 100dvh; min-height: 0; }
+  .auth-page > section { height: 100dvh; min-height: 0; overflow: hidden; }
+}
+
 @keyframes skeleton-breathe {
   0%, 100% { opacity: 0.68; }
   50% { opacity: 1; }

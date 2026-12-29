@@ -58,18 +58,18 @@ export default function SignInForm() {
   };
 
   return (
-    <div className="w-full max-w-[380px]">
-      <div className="mb-7 text-left">
-        <h2 className="mb-1 text-2xl font-semibold tracking-tight text-foreground">
+    <div className="auth-form w-full max-w-[400px]">
+      <div className="auth-heading mb-5 text-left sm:mb-6">
+        <h2 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] text-foreground">
           Welcome back
         </h2>
-        <p className="text-muted-foreground text-sm">
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           Please enter your details to sign in.
         </p>
       </div>
 
       {resetSuccess && (
-        <div className="mb-6 rounded-lg border border-primary/20 bg-primary/10 p-3 text-sm text-primary shadow-sm">
+        <div className="mb-5 rounded-lg border border-primary/20 bg-primary/10 p-3 text-sm leading-relaxed text-primary">
           Password successfully reset. You can now log in.
         </div>
       )}
@@ -80,17 +80,17 @@ export default function SignInForm() {
         onClick={handleGoogleSignIn}
         disabled={isLoading}
         variant="outline"
-        className="mb-6 h-11 w-full rounded-xl font-semibold"
+        className="auth-provider-button mb-4 h-11 w-full rounded-xl font-semibold transition-colors"
       >
         <FaGoogle className="mr-2 w-4 h-4 text-muted-foreground" />
         Sign in with Google
       </Button>
 
       {/* DIVIDER */}
-      <div className="mb-6 flex items-center">
-        <div className="flex-grow border-t border-border"></div>
-        <span className="px-3 text-[11px] uppercase tracking-wider font-semibold text-muted-foreground">Or continue with email</span>
-        <div className="flex-grow border-t border-border"></div>
+      <div className="auth-divider mb-5 flex items-center gap-3">
+        <span aria-hidden="true" className="h-px flex-1 bg-border" />
+        <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Or continue with email</span>
+        <span aria-hidden="true" className="h-px flex-1 bg-border" />
       </div>
 
       {/* FORM */}
@@ -103,7 +103,7 @@ export default function SignInForm() {
         )}
 
         <div>
-            <label htmlFor="signin-email" className="mb-1.5 block text-sm font-medium text-foreground">
+            <label htmlFor="signin-email" className="mb-2 block text-[13px] font-semibold text-foreground">
             Email address
           </label>
           <Input
@@ -120,10 +120,10 @@ export default function SignInForm() {
 
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label htmlFor="signin-password" className="block text-sm font-medium text-foreground">
+            <label htmlFor="signin-password" className="block text-[13px] font-semibold text-foreground">
               Password
             </label>
-            <AuthSwitchLink href="/forgot-password" className="text-sm font-medium text-primary hover:text-primary/80 transition">
+            <AuthSwitchLink href="/forgot-password" className="rounded-sm text-[13px] font-semibold text-primary transition-colors hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               Forgot password?
             </AuthSwitchLink>
           </div>
@@ -134,7 +134,7 @@ export default function SignInForm() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              className="h-11 pr-10"
+              className="h-11 pr-11"
               placeholder="••••••••"
             />
             <button
@@ -142,7 +142,7 @@ export default function SignInForm() {
               aria-label={showPassword ? "Hide password" : "Show password"}
               aria-pressed={showPassword}
               onClick={() => setShowPassword((v) => !v)}
-              className="absolute inset-y-0 right-3 flex items-center text-muted-foreground hover:text-foreground transition"
+              className="auth-password-toggle absolute inset-y-0 right-1.5 my-auto flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
             >
               {showPassword ? <FaEyeSlash size={16} /> : <FaEye size={16} />}
             </button>
@@ -152,7 +152,7 @@ export default function SignInForm() {
         <Button
           type="submit"
           disabled={isLoading}
-          className="mt-2 h-11 w-full rounded-xl"
+          className="auth-primary-button mt-1 h-11 w-full rounded-xl font-semibold transition-all"
         >
           {isLoading ? (
             <div className="flex items-center gap-2">
@@ -168,7 +168,7 @@ export default function SignInForm() {
         </Button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-muted-foreground">
+      <p className="mt-5 text-center text-sm leading-relaxed text-muted-foreground">
         Don't have an account?{" "}
         <AuthSwitchLink
           href="/sign-up"

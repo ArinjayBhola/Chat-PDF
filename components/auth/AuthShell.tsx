@@ -15,7 +15,7 @@ function Brand() {
 
 export default function AuthShell({ children }: { children: ReactNode }) {
   return (
-    <main className="min-h-dvh bg-background text-foreground lg:grid lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
+    <main className="auth-page min-h-dvh bg-background text-foreground lg:grid lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
       <aside className="relative hidden min-h-dvh flex-col justify-between overflow-hidden border-r border-border bg-secondary/35 p-10 xl:p-14 lg:flex">
         <Brand />
 
@@ -46,9 +46,9 @@ export default function AuthShell({ children }: { children: ReactNode }) {
         <p className="text-xs text-muted-foreground">A quieter way to work with documents.</p>
       </aside>
 
-      <section className="flex min-h-dvh flex-col items-center justify-center px-3 py-3 sm:px-8 sm:py-6 lg:px-10">
-        <div className="mb-3 w-full max-w-[440px] lg:hidden"><Brand /></div>
-        <div className="glass-surface w-full max-w-[440px] rounded-2xl border border-border p-4 shadow-lg sm:rounded-3xl sm:p-7">
+      <section className="flex min-h-dvh flex-col items-center justify-center px-4 py-6 sm:px-8 sm:py-8 lg:px-10">
+        <div className="mb-6 w-full max-w-[440px] shrink-0 lg:hidden"><Brand /></div>
+        <div className="w-full max-w-[440px]">
           {children}
         </div>
       </section>

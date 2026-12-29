@@ -60,12 +60,12 @@ export default function ForgotPasswordForm() {
   };
 
   return (
-    <div className="w-full max-w-[380px]">
-      <div className="mb-6 text-left">
-        <h2 className="mb-1 text-2xl font-semibold tracking-tight text-foreground">
+    <div className="auth-form w-full max-w-[400px]">
+      <div className="auth-heading mb-5 text-left sm:mb-6">
+        <h2 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] text-foreground">
           Reset Password
         </h2>
-        <p className="text-muted-foreground text-sm">
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           {step === 1 ? "Enter your email to receive a secure code." : "Enter your reset code and new password."}
         </p>
       </div>
@@ -81,11 +81,12 @@ export default function ForgotPasswordForm() {
           )}
 
           <div>
-            <label className="block text-sm font-medium text-foreground mb-1.5">
+            <label htmlFor="forgot-email" className="mb-1.5 block text-[13px] font-semibold text-foreground">
               Email address
             </label>
             <Input
               type="email"
+              id="forgot-email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -97,7 +98,7 @@ export default function ForgotPasswordForm() {
           <Button
             type="submit"
             disabled={isLoading}
-            className="mt-2 h-11 w-full rounded-xl"
+            className="auth-primary-button mt-1 h-11 w-full rounded-xl font-semibold transition-all"
           >
             {isLoading ? (
               <div className="flex items-center gap-2">
@@ -115,14 +116,14 @@ export default function ForgotPasswordForm() {
           <div className="mt-4 text-center">
             <AuthSwitchLink
               href="/sign-in"
-              className="text-sm font-medium text-muted-foreground hover:text-foreground transition"
+              className="rounded-sm text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Back to sign in
             </AuthSwitchLink>
           </div>
         </form>
       ) : (
-        <form onSubmit={handleResetPassword} className="space-y-4">
+        <form onSubmit={handleResetPassword} className="space-y-3.5">
 
         {success && (
           <div className="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-4 animate-in fade-in duration-300">
@@ -139,38 +140,41 @@ export default function ForgotPasswordForm() {
         )}
 
         <div>
-          <label className="block text-sm font-medium text-foreground mb-1.5">
+          <label htmlFor="reset-otp" className="mb-1.5 block text-[13px] font-semibold text-foreground">
             Reset Code
           </label>
           <Input
+            id="reset-otp"
             value={otp}
             onChange={(e) => setOtp(e.target.value)}
             required
             maxLength={6}
-            className="h-11 text-center text-2xl tracking-[0.4em] font-mono"
+            className="h-11 text-center font-mono text-2xl tracking-[0.4em]"
             placeholder="000000"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-foreground mb-1.5">
+          <label htmlFor="reset-new-password" className="mb-1.5 block text-[13px] font-semibold text-foreground">
             New Password
           </label>
           <div className="relative">
             <Input
+              id="reset-new-password"
               type={showPassword ? "text" : "password"}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               required
               minLength={6}
-              className="h-11 pr-10"
+              className="h-11 pr-11"
               placeholder="••••••••"
             />
-            <button
+              <button
               type="button"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
               onClick={() => setShowPassword((v) => !v)}
-              className="absolute inset-y-0 right-3 flex items-center text-muted-foreground hover:text-foreground transition"
-              tabIndex={-1}
+                className="auth-password-toggle absolute inset-y-0 right-1.5 my-auto flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
             >
               {showPassword ? <FaEyeSlash size={16} /> : <FaEye size={16} />}
             </button>
@@ -178,24 +182,26 @@ export default function ForgotPasswordForm() {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-foreground mb-1.5">
+          <label htmlFor="reset-confirm-password" className="mb-1.5 block text-[13px] font-semibold text-foreground">
             Confirm New Password
           </label>
           <div className="relative">
             <Input
+              id="reset-confirm-password"
               type={showConfirmPassword ? "text" : "password"}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
               minLength={6}
-              className="h-11 pr-10"
+              className="h-11 pr-11"
               placeholder="••••••••"
             />
-            <button
+              <button
               type="button"
+                aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                aria-pressed={showConfirmPassword}
               onClick={() => setShowConfirmPassword((v) => !v)}
-              className="absolute inset-y-0 right-3 flex items-center text-muted-foreground hover:text-foreground transition"
-              tabIndex={-1}
+                className="auth-password-toggle absolute inset-y-0 right-1.5 my-auto flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
             >
               {showConfirmPassword ? <FaEyeSlash size={16} /> : <FaEye size={16} />}
             </button>
@@ -205,7 +211,7 @@ export default function ForgotPasswordForm() {
         <Button
           type="submit"
           disabled={isLoading}
-          className="mt-2 h-11 w-full rounded-xl"
+          className="auth-primary-button mt-1 h-11 w-full rounded-xl font-semibold transition-all"
         >
           {isLoading ? (
             <div className="flex items-center gap-2">
@@ -223,7 +229,7 @@ export default function ForgotPasswordForm() {
         <button
           type="button"
           onClick={() => setStep(1)}
-          className="w-full text-sm font-medium text-muted-foreground hover:text-foreground mt-4 transition"
+          className="mt-4 w-full text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
         >
           I need a new code
         </button>
