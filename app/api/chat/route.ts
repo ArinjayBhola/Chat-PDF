@@ -76,11 +76,18 @@ async function handleChatRequest(req: Request) {
   const fileKey = chat.fileKey;
   const lastMessage = messages[messages.length - 1];
   const lastText = lastMessage.parts[0].text;
+  const providerOrderPromise = getModelProviderOrder();
+  // Start the Gemini readiness probe alongside retrieval when Gemini is first,
+  // so its round-trip does not add to the document lookup time.
+  const geminiHealthPromise = providerOrderPromise.then((order) =>
+    order[0] === "gemini" ? isGeminiHealthy() : Promise.resolve(null),
+  );
 
-  // Save the user's prompt before retrieval or provider work. If either later
-  // fails, the request is still visible after a reload and can be retried.
-  if (trigger !== "regenerate-message") {
-    await db.insert(_messages).values({
+  // Persist the user's prompt and retrieve context concurrently. Wait for both
+  // results before proceeding so failed requests still retain the prompt.
+  const saveUserMessage = trigger === "regenerate-message"
+    ? Promise.resolve()
+    : db.insert(_messages).values({
       id: crypto.randomUUID(),
       chatsId: chatId,
       content: lastText,
@@ -89,17 +96,21 @@ async function handleChatRequest(req: Request) {
       senderId: session?.user?.id,
       senderName: session?.user?.name || "Collaborator",
     });
-  }
+  const retrieval = webSearch
+    ? exa.searchAndContents(lastText, {
+        type: "neural",
+        useAutoprompt: true,
+        numResults: 3,
+        text: true,
+      })
+    : getContext(lastText.replace(/\n/g, " "), fileKey);
+  const [saveResult, retrievalResult] = await Promise.allSettled([saveUserMessage, retrieval]);
+  if (saveResult.status === "rejected") throw saveResult.reason;
+  if (retrievalResult.status === "rejected") throw retrievalResult.reason;
 
   let promptContent = "";
-
   if (webSearch) {
-    const result = await exa.searchAndContents(lastText, {
-      type: "neural",
-      useAutoprompt: true,
-      numResults: 3,
-      text: true,
-    });
+    const result = retrievalResult.value as Awaited<ReturnType<typeof exa.searchAndContents>>;
 
     const searchContext = result.results
       .map((r: any) => `Title: ${r.title}\nURL: ${r.url}\nContent: ${r.text}`)
@@ -115,7 +126,7 @@ async function handleChatRequest(req: Request) {
       END WEB SEARCH RESULTS
       `;
   } else {
-    const context = await getContext(lastText.replace(/\n/g, " "), fileKey);
+    const context = retrievalResult.value as string;
 
     promptContent = `You are a helpful and expert AI assistant.${FORMATTING_INSTRUCTIONS}
       
@@ -165,15 +176,18 @@ async function handleChatRequest(req: Request) {
   // Provider priority is read from the admin-managed setting for each request.
   // A failure after streaming has begun remains a stream error because switching
   // providers mid-response would duplicate or corrupt the assistant message.
-  const providerOrder = await getModelProviderOrder();
+  const providerOrder = await providerOrderPromise;
   let lastError: unknown;
   for (const provider of providerOrder) {
     const modelName = PROVIDER_MODELS[provider].modelId;
     try {
-      if (provider === "gemini" && !(await isGeminiHealthy())) {
-        throw new Error("Gemini unavailable (cached health check)");
+      if (provider === "gemini") {
+        const healthy = provider === providerOrder[0]
+          ? await geminiHealthPromise
+          : await isGeminiHealthy();
+        if (!healthy) throw new Error("Gemini unavailable (cached health check)");
       }
-      const requestId = await recordProviderRequest(provider, modelName, "chat");
+      const requestIdPromise = recordProviderRequest(provider, modelName, "chat");
       const result = streamText({
         abortSignal: live.signal,
         onAbort: () => { live.dispose(); },
@@ -189,7 +203,7 @@ async function handleChatRequest(req: Request) {
         experimental_transform: smoothStream(),
         async onFinish({ text, usage, finishReason }) {
           live.dispose();
-          await recordProviderRequestTokens(requestId, usage.inputTokens, usage.outputTokens);
+          await recordProviderRequestTokens(await requestIdPromise, usage.inputTokens, usage.outputTokens);
           const savedText = finishReason === "length"
             ? `${text}\n\n> This response reached the model’s output limit and may be incomplete. Ask me to continue.`
             : text;
