@@ -7,7 +7,7 @@ import { LuFileText } from "react-icons/lu";
 export default function ForgotPasswordPage() {
   return (
     // Fixed height and hidden overflow absolutely prevents scrollbars
-    <div className="flex h-screen w-full overflow-hidden bg-background text-foreground font-sans">
+    <div className="flex min-h-dvh w-full overflow-x-hidden bg-background font-sans text-foreground">
 
       {/* LEFT PANEL - Solid indigo */}
       <div className="hidden lg:flex lg:w-1/2 flex-col justify-between p-12 bg-primary text-primary-foreground">

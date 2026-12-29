@@ -318,7 +318,7 @@ export default function ChatComponent({
       </div>
 
       {/* Input */}
-      <div className="p-4 border-t border-border bg-background/80 backdrop-blur-md">
+      <div className="glass-nav p-4 border-t border-border">
         <div className="max-w-4xl mx-auto w-full space-y-2">
           {showLoginPrompt && (
             <div className="p-3 mb-2 rounded-lg bg-muted border border-border flex items-center justify-between animate-in fade-in slide-in-from-bottom-2 duration-300">

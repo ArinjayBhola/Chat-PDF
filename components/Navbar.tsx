@@ -13,7 +13,7 @@ type NavbarProps = {
 
 export default function Navbar({ isAuth, user, hideSettingsButton }: NavbarProps) {
   return (
-    <nav className="sticky top-0 z-50 flex items-center justify-between border-b border-border bg-background/80 px-6 py-3.5 backdrop-blur-md md:px-8">
+    <nav className="glass-nav sticky top-0 z-50 flex items-center justify-between border-b border-border px-6 py-3.5 md:px-8">
       <div className="flex lg:flex-1">
         <Link
           href="/"

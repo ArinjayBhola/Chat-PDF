@@ -163,7 +163,7 @@ export default function ChatLayout({ chat, isOwner, session, isSharedView = fals
       {/* Mobile Layout */}
       <div className="lg:hidden flex-1 overflow-hidden flex flex-col h-full">
         <div className="flex-1 flex flex-col h-full">
-          <div className="px-4 py-3 border-b border-border bg-background/80 backdrop-blur-md sticky top-0 z-30 flex justify-between items-center shadow-sm text-foreground">
+          <div className="glass-nav px-4 py-3 border-b border-border sticky top-0 z-30 flex justify-between items-center shadow-sm text-foreground">
             <div className="flex bg-muted p-1 rounded-xl w-40 h-9">
               <button
                 onClick={() => {
@@ -233,7 +233,7 @@ export default function ChatLayout({ chat, isOwner, session, isSharedView = fals
       {/* Desktop Layout */}
       <div className="hidden lg:flex w-full h-full overflow-hidden flex-col">
         {/* Header with actions */}
-        <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-border bg-background/80 backdrop-blur-md flex justify-between items-center z-30 shadow-sm transition-all duration-300 font-sans">
+        <div className="glass-nav px-4 sm:px-6 py-3 sm:py-4 border-b border-border flex justify-between items-center z-30 shadow-sm transition-all duration-300 font-sans">
             <div className="flex items-center gap-3 min-w-0">
                 <div className="p-2 bg-primary/10 rounded-lg shrink-0">
                     <LuFileBox className="w-5 h-5 text-primary" />

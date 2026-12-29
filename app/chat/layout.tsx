@@ -33,8 +33,8 @@ const ChatLayout = async ({ children }: Props) => {
   ]);
 
   return (
-    <div className="flex flex-col md:flex-row h-screen overflow-hidden bg-background text-foreground">
-      <div className="md:hidden flex items-center justify-between p-4 border-b border-border bg-background z-20">
+    <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-background text-foreground md:flex-row">
+      <div className="glass-nav z-20 flex shrink-0 items-center justify-between border-b border-border p-4 pt-[max(env(safe-area-inset-top),1rem)] md:hidden">
         <div className="flex items-center gap-3">
           <MobileNav chats={_chats} isPro={isPro} />
           <h1 className="text-lg font-bold tracking-tight text-foreground">
@@ -54,7 +54,7 @@ const ChatLayout = async ({ children }: Props) => {
         />
       </div>
 
-      <div className="flex-1 h-full overflow-hidden flex flex-col">{children}</div>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
     </div>
   );
 };

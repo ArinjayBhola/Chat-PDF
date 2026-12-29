@@ -6,11 +6,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 import axios from "axios";
 import { usePreferences } from "./providers/PreferencesContext";
-import { useTheme } from "next-themes";
 import UpgradeButton from "./UpgradeButton";
 import { Button } from "./ui/button";
 import { FiLoader } from "react-icons/fi";
 import { cn } from "@/lib/utils";
+import AppearanceSettings from "@/components/AppearanceSettings";
 import { signIn, signOut } from "next-auth/react";
 import { FaCheckCircle, FaEye, FaEyeSlash, FaGoogle } from "react-icons/fa";
 import {
@@ -44,9 +44,8 @@ export default function SettingsClient({ email, isPro, expiryDate, chatCount, ha
     const year = d.getFullYear();
     return `${day}${suffix} ${month} ${year}`;
   };
-  const [activeTab, setActiveTab] = useState<"account" | "interface" | "subscription">("account");
+  const [activeTab, setActiveTab] = useState<"account" | "interface" | "appearance" | "subscription">("account");
   const { interfaceSize, setInterfaceSize, chatAppearance, setChatAppearance, typography, setTypography } = usePreferences();
-  const { theme, setTheme } = useTheme();
 
   const [isLoading, setIsLoading] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
@@ -249,6 +248,17 @@ export default function SettingsClient({ email, isPro, expiryDate, chatCount, ha
             )}
           >
             Interface Preferences
+          </button>
+          <button
+            onClick={() => setActiveTab("appearance")}
+            className={cn(
+              "w-full text-left px-5 py-3 rounded-lg font-semibold transition-all duration-200 border cursor-pointer",
+              activeTab === "appearance"
+                ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                : "bg-card text-foreground border-border hover:bg-muted/80 hover:border-muted-foreground/30"
+            )}
+          >
+            Appearance
           </button>
           <button
             onClick={() => setActiveTab("subscription")}
@@ -520,21 +530,6 @@ export default function SettingsClient({ email, isPro, expiryDate, chatCount, ha
             </div>
 
             <div className="pt-8 border-t border-border">
-              <h2 className="text-xl font-bold mb-4">Light / Dark Mode</h2>
-              <div className="flex gap-4">
-                {["light", "dark", "system"].map((m) => (
-                  <button
-                    key={m}
-                    onClick={() => setTheme(m)}
-                    className={`px-4 py-2 rounded-lg border font-medium transition capitalize ${theme === m ? "bg-primary text-primary-foreground border-primary" : "bg-card text-foreground border-border hover:bg-muted"}`}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="pt-8 border-t border-border">
               <h2 className="text-xl font-bold mb-4">Chat Appearance</h2>
               <p className="text-muted-foreground text-sm mb-6">Customize how chat bubbles look during your session.</p>
               <div className="flex gap-4">
@@ -585,6 +580,10 @@ export default function SettingsClient({ email, isPro, expiryDate, chatCount, ha
               </div>
             </div>
           </div>
+        )}
+
+        {activeTab === "appearance" && (
+          <AppearanceSettings />
         )}
 
         {/* Subscription Tab */}

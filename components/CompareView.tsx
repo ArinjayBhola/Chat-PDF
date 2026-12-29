@@ -160,7 +160,7 @@ export default function CompareView({ chatIds, documents, allChats }: Props) {
   return (
     <div className="relative h-full flex flex-col bg-background overflow-hidden">
       {/* Header */}
-      <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-border bg-background/80 backdrop-blur-md flex justify-between items-center z-30 shadow-sm">
+      <div className="glass-nav px-4 sm:px-6 py-3 sm:py-4 border-b border-border flex justify-between items-center z-30 shadow-sm">
         <div className="flex items-center gap-3 min-w-0">
           <div className="p-2 bg-primary/10 rounded-lg shrink-0">
             <LuGitCompareArrows className="w-5 h-5 text-primary" />
@@ -358,7 +358,7 @@ export default function CompareView({ chatIds, documents, allChats }: Props) {
       </div>
 
       {/* Follow-up Input */}
-      <div className="p-4 border-t border-border bg-background/80 backdrop-blur-md">
+      <div className="glass-nav p-4 border-t border-border">
         <div className="max-w-4xl mx-auto w-full space-y-2">
           <form
             onSubmit={handleSubmit}

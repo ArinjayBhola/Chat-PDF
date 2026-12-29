@@ -5,6 +5,7 @@ import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import { MdLightMode, MdDarkMode } from "react-icons/md";
 import { cn } from "@/lib/utils";
+import { applyAppearance, readAppearance } from "@/lib/appearance";
 
 type ThemeToggleProps = {
   className?: string;
@@ -12,7 +13,12 @@ type ThemeToggleProps = {
 };
 
 export default function ThemeToggle({ className, variant = "default" }: ThemeToggleProps) {
-  const { theme, setTheme } = useTheme();
+  const { theme, resolvedTheme, setTheme } = useTheme();
+  const currentTheme = resolvedTheme ?? theme;
+  const switchTheme = (next: "light" | "dark") => {
+    applyAppearance(readAppearance(), next);
+    setTheme(next);
+  };
   const [mounted, setMounted] = useState(false);
 
   // useEffect only runs on the client, so now we can safely show the UI
@@ -22,26 +28,27 @@ export default function ThemeToggle({ className, variant = "default" }: ThemeTog
 
   const baseClasses =
     variant === "sidebar"
-      ? "flex items-center justify-center w-8 h-8 rounded-lg hover:bg-muted/80 transition-colors"
-      : "flex items-center justify-center w-9 h-9 rounded-lg bg-muted hover:bg-muted/80 transition-colors";
+      ? "flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-background text-foreground hover:bg-accent transition-colors"
+      : "flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-secondary text-foreground hover:bg-accent transition-colors";
 
   const iconClasses =
-    variant === "sidebar" ? "w-4 h-4 text-muted-foreground hover:text-foreground transition-colors" : "w-4 h-4 text-foreground";
+    "h-4 w-4 text-foreground";
 
   if (!mounted) {
     return (
-      <button className={cn(baseClasses, className)}>
-        <div className="w-4 h-4" />
+      <button type="button" onClick={() => switchTheme("dark")} aria-label="Switch to dark mode" className={cn(baseClasses, className)}>
+        <MdDarkMode className={iconClasses} />
       </button>
     );
   }
 
   return (
     <button
-      onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+      onClick={() => switchTheme(currentTheme === "dark" ? "light" : "dark")}
       className={cn(baseClasses, className)}
-      aria-label="Toggle theme">
-      {theme === "dark" ? <MdLightMode className={iconClasses} /> : <MdDarkMode className={iconClasses} />}
+      aria-label={currentTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+      title={currentTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
+      {currentTheme === "dark" ? <MdLightMode className={iconClasses} /> : <MdDarkMode className={iconClasses} />}
     </button>
   );
 }
