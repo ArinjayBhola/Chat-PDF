@@ -16,6 +16,7 @@ type Props = {
   searchQuery: string;
   onDeleteChat: (e: React.MouseEvent, chatId: string, chatName: string) => void;
   onTogglePin: (chatId: string, isPinned: boolean) => void;
+  onMenuAction: (chatId: string, action: "share" | "clear") => void;
 };
 
 const STORAGE_KEY = "chat-pdf-expanded-folders";
@@ -35,7 +36,7 @@ function saveExpandedFolders(set: Set<string>) {
   } catch {}
 }
 
-const FolderList = memo(({ folders, chats, chatId, searchQuery, onDeleteChat, onTogglePin }: Props) => {
+const FolderList = memo(({ folders, chats, chatId, searchQuery, onDeleteChat, onTogglePin, onMenuAction }: Props) => {
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(loadExpandedFolders);
   const [uncategorizedDragOver, setUncategorizedDragOver] = useState(false);
   const queryClient = useQueryClient();
@@ -158,6 +159,7 @@ const FolderList = memo(({ folders, chats, chatId, searchQuery, onDeleteChat, on
                 isActive={chat.id === chatId}
                 onDelete={onDeleteChat}
                 onTogglePin={onTogglePin}
+                onMenuAction={onMenuAction}
               />
             ))}
           </div>
@@ -176,6 +178,7 @@ const FolderList = memo(({ folders, chats, chatId, searchQuery, onDeleteChat, on
           onDeleteChat={onDeleteChat}
           onMoveChat={handleMoveChat}
           onTogglePin={onTogglePin}
+          onMenuAction={onMenuAction}
         />
       ))}
 
@@ -212,6 +215,7 @@ const FolderList = memo(({ folders, chats, chatId, searchQuery, onDeleteChat, on
                 isActive={chat.id === chatId}
                 onDelete={onDeleteChat}
                 onTogglePin={onTogglePin}
+                onMenuAction={onMenuAction}
               />
             ))}
           </div>

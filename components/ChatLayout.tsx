@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import FileViewer from "@/components/FileViewer";
 import ChatComponent from "@/components/ChatComponent";
 import ResizableSplit from "@/components/ResizableSplit";
@@ -34,6 +35,9 @@ export default function ChatLayout({ chat, isOwner, session, isSharedView = fals
   const [isClearingChat, setIsClearingChat] = useState(false);
   const [notesRefreshKey, setNotesRefreshKey] = useState(0);
   const [activeMobileTab, setActiveMobileTab] = useState<"file" | "chat">("chat");
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const fileDeleted = chat.fileDeleted === "true";
 
   const shareData = {
@@ -64,6 +68,20 @@ export default function ChatLayout({ chat, isOwner, session, isSharedView = fals
     window.addEventListener("chat-menu-action", handleChatMenuAction);
     return () => window.removeEventListener("chat-menu-action", handleChatMenuAction);
   }, [chat.id, isOwner]);
+
+  useEffect(() => {
+    if (!isOwner) return;
+    const action = searchParams.get("chatAction");
+    if (action !== "share" && action !== "clear") return;
+
+    if (action === "share") setIsShareOpen(true);
+    else setIsClearChatOpen(true);
+
+    const nextParams = new URLSearchParams(searchParams.toString());
+    nextParams.delete("chatAction");
+    const query = nextParams.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [isOwner, pathname, router, searchParams]);
 
   const handleNoteAdded = () => {
     setNotesRefreshKey((prev) => prev + 1);

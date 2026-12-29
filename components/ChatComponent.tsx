@@ -314,10 +314,16 @@ export default function ChatComponent({
                 </div>
                 <div className="flex min-w-0 w-full flex-col gap-1">
                   <span className="text-xs font-bold tracking-wide text-primary">AI</span>
-                  <div role="status" aria-label="AI is responding" aria-busy="true" className="mt-2 w-full max-w-3xl space-y-2.5 py-1">
-                    <div className="h-2 rounded-full bg-muted-foreground/20 animate-pulse w-5/6" />
-                    <div className="h-2 rounded-full bg-muted-foreground/20 animate-pulse w-3/4" />
-                    <div className="h-2 rounded-full bg-muted-foreground/20 animate-pulse w-1/2" />
+                  <div role="status" aria-label="AI is responding" aria-busy="true" className="mt-2 w-full max-w-3xl space-y-3 py-1">
+                    <div className="space-y-2.5">
+                      <div className="h-3 w-full animate-pulse rounded-md bg-muted/80" />
+                      <div className="h-3 w-[92%] animate-pulse rounded-md bg-muted/70" />
+                      <div className="h-3 w-[68%] animate-pulse rounded-md bg-muted/60" />
+                    </div>
+                    <div className="space-y-2.5 pt-1">
+                      <div className="h-3 w-[86%] animate-pulse rounded-md bg-muted/70" />
+                      <div className="h-3 w-[54%] animate-pulse rounded-md bg-muted/50" />
+                    </div>
                   </div>
                 </div>
               </div>

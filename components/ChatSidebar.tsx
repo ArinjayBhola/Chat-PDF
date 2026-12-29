@@ -55,6 +55,14 @@ const ChatSidebar = ({ chats: initialChats, chatId: propChatId, className, isPro
     setDeleteName(name);
   };
 
+  const handleChatMenuAction = (targetChatId: string, action: "share" | "clear") => {
+    if (targetChatId === chatId) {
+      window.dispatchEvent(new CustomEvent("chat-menu-action", { detail: { chatId: targetChatId, action } }));
+      return;
+    }
+    router.push(`/chat/${targetChatId}?chatAction=${action}`);
+  };
+
   const handleDelete = async () => {
     if (!deleteId) return;
 
@@ -130,6 +138,7 @@ const ChatSidebar = ({ chats: initialChats, chatId: propChatId, className, isPro
             chatId={chatId}
             isPro={isPro}
             onDeleteChat={confirmDelete}
+            onMenuAction={handleChatMenuAction}
           />
         </div>
         <div className={cn("absolute top-0 left-0 h-full w-[64px] transition-opacity duration-300", !isOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none")}>

@@ -1,11 +1,8 @@
 // UI REDESIGN
 import React, { memo, useState } from "react";
-import Link from "next/link";
 import { FaBars, FaPlus } from "react-icons/fa";
-import { IoMdHome } from "react-icons/io";
 import { cn } from "@/lib/utils";
 import { ChatListItem } from "@/lib/db/schema";
-import ThemeToggle from "../ThemeToggle";
 import FileUpload from "../FileUpload";
 import { RiLoader2Fill } from "react-icons/ri";
 import { LuGitCompareArrows } from "react-icons/lu";
@@ -78,15 +75,6 @@ const CollapsedSidebar = memo(({ className, onToggle, chats, chatId, isPro }: Pr
         )}
       </div>
 
-      <div className="flex flex-col items-center gap-4">
-        <ThemeToggle variant="sidebar" />
-        <Link href="/">
-          <IoMdHome
-            className="text-muted-foreground hover:text-foreground transition-colors"
-            size={18}
-          />
-        </Link>
-      </div>
     </div>
   );
 });

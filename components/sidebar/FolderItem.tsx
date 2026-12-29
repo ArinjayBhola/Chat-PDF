@@ -18,6 +18,7 @@ type Props = {
   onDeleteChat: (e: React.MouseEvent, chatId: string, chatName: string) => void;
   onMoveChat: (chatId: string, folderId: string | null) => void;
   onTogglePin: (chatId: string, isPinned: boolean) => void;
+  onMenuAction: (chatId: string, action: "share" | "clear") => void;
 };
 
 const FolderItem = memo(({
@@ -29,6 +30,7 @@ const FolderItem = memo(({
   onDeleteChat,
   onMoveChat,
   onTogglePin,
+  onMenuAction,
 }: Props) => {
   const [isDragOver, setIsDragOver] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -204,6 +206,7 @@ const FolderItem = memo(({
                 isActive={chat.id === chatId}
                 onDelete={onDeleteChat}
                 onTogglePin={onTogglePin}
+                onMenuAction={onMenuAction}
               />
             ))
           )}

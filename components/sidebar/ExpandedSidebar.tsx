@@ -26,6 +26,7 @@ type Props = {
   chatId: string;
   isPro: boolean;
   onDeleteChat: (e: React.MouseEvent, chatId: string, chatName: string) => void;
+  onMenuAction: (chatId: string, action: "share" | "clear") => void;
 };
 
 type ComparisonItem = {
@@ -35,7 +36,7 @@ type ComparisonItem = {
   documents: { id: string; fileName: string }[];
 };
 
-const ExpandedSidebar = memo(({ className, onToggle, chats, chatId, isPro, onDeleteChat }: Props) => {
+const ExpandedSidebar = memo(({ className, onToggle, chats, chatId, isPro, onDeleteChat, onMenuAction }: Props) => {
   const [isCompareOpen, setIsCompareOpen] = useState(false);
   const [isCreateFolderOpen, setIsCreateFolderOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -159,6 +160,7 @@ const ExpandedSidebar = memo(({ className, onToggle, chats, chatId, isPro, onDel
           searchQuery={searchQuery}
           onDeleteChat={onDeleteChat}
           onTogglePin={handleTogglePin}
+          onMenuAction={onMenuAction}
         />
 
         <CreateFolderDialog

@@ -241,12 +241,17 @@ export default function CompareView({ chatIds, documents, allChats }: Props) {
         className="flex-1 overflow-y-auto px-4 py-8 custom-scrollbar">
         <div className="min-h-full flex flex-col justify-end">
           {checkingExisting && (
-             <div className="flex justify-start px-4 mt-4 animate-in fade-in slide-in-from-bottom-2 w-full max-w-[60%] mr-auto">
-              <div className="rounded-lg rounded-tl-none px-5 py-4 bg-muted text-foreground text-sm font-medium shadow-xs w-full border border-border/50">
-                <div className="space-y-2.5 animate-pulse">
-                  <div className="h-2 bg-muted-foreground/20 rounded-full w-5/6" />
-                  <div className="h-2 bg-muted-foreground/20 rounded-full w-3/4" />
-                  <div className="h-2 bg-muted-foreground/20 rounded-full w-1/2" />
+             <div role="status" aria-label="Loading saved comparison" aria-busy="true" className="mx-auto mt-4 flex w-full max-w-4xl gap-3 px-2 sm:px-4">
+              <div className="h-9 w-9 shrink-0 animate-pulse rounded-xl border border-border bg-secondary" />
+              <div className="min-w-0 flex-1 rounded-2xl border border-border bg-card p-4 sm:p-5">
+                <div className="mb-4 h-3 w-28 animate-pulse rounded bg-primary/20" />
+                <div className="space-y-2.5">
+                  <div className="h-3 w-full animate-pulse rounded-md bg-muted/80" />
+                  <div className="h-3 w-[90%] animate-pulse rounded-md bg-muted/70" />
+                  <div className="h-3 w-[70%] animate-pulse rounded-md bg-muted/60" />
+                </div>
+                <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                  {[0, 1].map((item) => <div key={item} className="rounded-xl border border-border bg-background p-3"><div className="mb-3 h-2.5 w-20 animate-pulse rounded bg-muted" /><div className="space-y-2"><div className="h-2.5 w-full animate-pulse rounded bg-muted/70" /><div className="h-2.5 w-3/4 animate-pulse rounded bg-muted/50" /></div></div>)}
                 </div>
               </div>
             </div>

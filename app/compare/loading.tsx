@@ -1,5 +1,5 @@
 import RouteLoading from "@/components/RouteLoading";
 
 export default function Loading() {
-  return <RouteLoading variant="workspace" />;
+  return <RouteLoading variant="compare" />;
 }

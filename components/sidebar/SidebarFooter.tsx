@@ -1,9 +1,6 @@
 // UI REDESIGN
 import React, { memo } from "react";
-import Link from "next/link";
-import { IoMdHome } from "react-icons/io";
 import UpgradeButton from "../UpgradeButton";
-import ThemeToggle from "../ThemeToggle";
 
 type Props = {
   isPro: boolean;
@@ -25,18 +22,6 @@ const SidebarFooter = memo(({ isPro, chatCount }: Props) => (
         </div>
       )}
       <UpgradeButton isPro={isPro} />
-    </div>
-    <div className="flex flex-col gap-0.5">
-      <Link
-        href="/"
-        className="flex items-center px-3 py-2.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors font-semibold text-sm">
-        <IoMdHome className="w-4 h-4 mr-3 text-muted-foreground" />
-        Home
-      </Link>
-      <div className="flex items-center justify-between px-3 py-1.5 rounded-lg hover:bg-muted/50 transition-colors">
-        <span className="text-sm text-muted-foreground font-semibold">Theme</span>
-        <ThemeToggle variant="sidebar" />
-      </div>
     </div>
   </div>
 ));
