@@ -40,7 +40,7 @@ export async function EngagementMonitoring() {
 }
 export async function ProviderMonitoring() {
  const errors=await db.execute(sql`SELECT provider,model,feature,category,count(*) AS events,max(created_at) AS latest FROM provider_errors WHERE created_at >= (now() AT TIME ZONE 'UTC') - interval '30 days' GROUP BY provider,model,feature,category ORDER BY count(*) DESC LIMIT 50`);
- return <> <section className="rounded-2xl border border-border bg-card p-4 shadow-sm"><h2 className="mb-2 text-lg font-semibold">Provider errors - last 30 days</h2><p className="mb-3 text-sm text-muted-foreground">AI chat, comparison, mind map and health-probe failures. Safe categories only; prompts, documents, raw error messages, and API keys are excluded. Fallback responses may still succeed.</p><Grid heads={["Provider","Model","Feature","Category","Errors","Last error (IST)"]} rows={errors.rows.map(r=>[String(r.provider),String(r.model),String(r.feature),String(r.category),String(r.events),adminDate(r.latest)])}/></section>
+ return <> <section className="rounded-2xl border border-border bg-card p-4 shadow-sm"><h2 className="mb-2 text-lg font-semibold">Provider errors - last 30 days</h2><p className="mb-3 text-sm text-muted-foreground">AI chat, comparison and health-probe failures. Safe categories only; prompts, documents, raw error messages, and API keys are excluded. Fallback responses may still succeed.</p><Grid heads={["Provider","Model","Feature","Category","Errors","Last error (IST)"]} rows={errors.rows.map(r=>[String(r.provider),String(r.model),String(r.feature),String(r.category),String(r.events),adminDate(r.latest)])}/></section>
 </>;
 }
 export async function AccessMonitoring({ page }: { page: number }) {

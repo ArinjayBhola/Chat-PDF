@@ -2,7 +2,7 @@
 import React, { memo } from "react";
 import Link from "next/link";
 import { FiFileText, FiImage, FiTrash, FiEdit2 } from "react-icons/fi";
-import { LuFileSpreadsheet, LuPresentation, LuFileText, LuPin, LuPinOff } from "react-icons/lu";
+import { LuFileSpreadsheet, LuPresentation, LuFileText, LuPin, LuPinOff, LuEllipsis, LuShare2, LuTrash2 } from "react-icons/lu";
 import { cn } from "@/lib/utils";
 import { ChatListItem } from "@/lib/db/schema";
 import axios from "axios";
@@ -66,6 +66,8 @@ export const ChatItem = memo(
     onTogglePin?: (chatId: string, isPinned: boolean) => void;
   }) => {
     const queryClient = useQueryClient();
+    const actionsRef = React.useRef<HTMLDetailsElement>(null);
+    const [isActionsOpen, setIsActionsOpen] = React.useState(false);
     const [isEditing, setIsEditing] = React.useState(false);
     const [editName, setEditName] = React.useState(chat.fileName);
     const [isRenaming, setIsRenaming] = React.useState(false);
@@ -105,6 +107,30 @@ export const ChatItem = memo(
       }
     };
 
+    React.useEffect(() => {
+      if (!isActionsOpen) return;
+
+      const closeOnOutsidePointer = (event: PointerEvent) => {
+        if (!actionsRef.current?.contains(event.target as Node)) {
+          actionsRef.current?.removeAttribute("open");
+          setIsActionsOpen(false);
+        }
+      };
+      const closeOnEscape = (event: KeyboardEvent) => {
+        if (event.key !== "Escape") return;
+        actionsRef.current?.removeAttribute("open");
+        setIsActionsOpen(false);
+        actionsRef.current?.querySelector("summary")?.focus();
+      };
+
+      document.addEventListener("pointerdown", closeOnOutsidePointer);
+      document.addEventListener("keydown", closeOnEscape);
+      return () => {
+        document.removeEventListener("pointerdown", closeOnOutsidePointer);
+        document.removeEventListener("keydown", closeOnEscape);
+      };
+    }, [isActionsOpen]);
+
     return (
       <div
         className="relative group"
@@ -132,7 +158,7 @@ export const ChatItem = memo(
                 onBlur={handleRename}
                 onKeyDown={handleKeyDown}
                 disabled={isRenaming}
-                className="w-full bg-transparent text-sm outline-none border-b border-primary/50 pb-0.5 focus:border-primary transition-colors pr-6"
+                className="chat-rename-input w-full border-b border-border bg-transparent pr-6 pb-0.5 text-sm outline-none transition-colors focus:border-primary/60"
               />
             ) : (
               <p className="w-full overflow-hidden text-sm truncate whitespace-nowrap tracking-wide pr-14">
@@ -143,44 +169,38 @@ export const ChatItem = memo(
           </div>
         </Link>
 
-        <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-20">
-          {!isEditing && onTogglePin && (
-            <div
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                onTogglePin(chat.id, chat.isPinned !== "true");
-              }}
-              className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-primary transition-colors cursor-pointer"
-              title={chat.isPinned === "true" ? "Unpin chat" : "Pin chat"}
-            >
-              {chat.isPinned === "true" ? <LuPinOff size={14} /> : <LuPin size={14} />}
-            </div>
-          )}
-          {!isEditing && (
-            <div
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setIsEditing(true);
-              }}
-              className="p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-primary transition-colors cursor-pointer"
-              title="Rename chat"
-            >
-              <FiEdit2 size={14} />
-            </div>
-          )}
-          <div
-            onClick={(e) => onDelete(e, chat.id, chat.fileName)}
+        <details ref={actionsRef} onToggle={(event) => setIsActionsOpen(event.currentTarget.open)} className="absolute right-2 top-1/2 z-20 -translate-y-1/2">
+          <summary
+            aria-label={`Actions for ${chat.fileName}`}
+            title="Chat actions"
             className={cn(
-              "p-1.5 rounded-md transition-all duration-200 cursor-pointer hover:bg-destructive/10 text-muted-foreground hover:text-destructive",
+              "flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden",
               { "opacity-100": isActive },
             )}
-            title="Delete chat"
           >
-            <FiTrash size={14} />
+            <LuEllipsis size={18} />
+          </summary>
+          <div role="group" aria-label={`Actions for ${chat.fileName}`} className="absolute right-0 top-full z-50 mt-1 w-44 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-xl">
+            {onTogglePin && <button type="button" onClick={(e) => { e.stopPropagation(); actionsRef.current?.removeAttribute("open"); onTogglePin(chat.id, chat.isPinned !== "true"); }} className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              {chat.isPinned === "true" ? <LuPinOff size={15} /> : <LuPin size={15} />}
+              {chat.isPinned === "true" ? "Unpin chat" : "Pin chat"}
+            </button>}
+            <button type="button" onClick={(e) => { e.stopPropagation(); actionsRef.current?.removeAttribute("open"); setIsEditing(true); }} className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <FiEdit2 size={15} /> Rename chat
+            </button>
+            {isActive && <>
+              <button type="button" onClick={(e) => { e.stopPropagation(); actionsRef.current?.removeAttribute("open"); window.dispatchEvent(new CustomEvent("chat-menu-action", { detail: { chatId: chat.id, action: "share" } })); }} className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <LuShare2 size={15} /> Share chat
+              </button>
+              <button type="button" onClick={(e) => { e.stopPropagation(); actionsRef.current?.removeAttribute("open"); window.dispatchEvent(new CustomEvent("chat-menu-action", { detail: { chatId: chat.id, action: "clear" } })); }} className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm text-destructive hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive">
+                <LuTrash2 size={15} /> Clear chat
+              </button>
+            </>}
+            <button type="button" onClick={(e) => { actionsRef.current?.removeAttribute("open"); onDelete(e, chat.id, chat.fileName); }} className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm text-destructive hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive">
+              <FiTrash size={15} /> Delete chat
+            </button>
           </div>
-        </div>
+        </details>
       </div>
     );
   },

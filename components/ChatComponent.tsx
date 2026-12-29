@@ -115,6 +115,9 @@ export default function ChatComponent({
   });
 
   const { messages, setMessages, sendMessage, regenerate, clearError, stop, status, error } = useChat({
+    // Keep AI SDK message state scoped to a conversation when Next reuses this
+    // component while navigating between chat routes.
+    id: chatId,
     transport: new DefaultChatTransport({
       prepareSendMessagesRequest: ({ messages, ...data }) => ({
         body: {
@@ -126,6 +129,7 @@ export default function ChatComponent({
     }),
   });
   const [requestTimeout, setRequestTimeout] = useState(false);
+  const hydratedChatIdsRef = useRef(new Set<string>());
 
   /* Auto scroll - only when user hasn't scrolled up */
   useEffect(() => {
@@ -138,10 +142,16 @@ export default function ChatComponent({
 
   /* Sync DB messages */
   useEffect(() => {
-    if (data?.messages) {
+    if (!data?.messages || hydratedChatIdsRef.current.has(chatId)) return;
+
+    // A user can submit while the initial history request is still in flight.
+    // In that case preserve the live message list rather than replacing it
+    // with the older server snapshot.
+    if (messages.length === 0) {
       setMessages(data.messages.map(dbMessageToUIMessage));
     }
-  }, [data, setMessages]);
+    hydratedChatIdsRef.current.add(chatId);
+  }, [chatId, data, messages.length, setMessages]);
 
   /* Listen for clear chat event */
   useEffect(() => {
@@ -149,6 +159,7 @@ export default function ChatComponent({
       const customEvent = e as CustomEvent;
       if (customEvent.detail.chatId === chatId) {
         setMessages([]);
+        hydratedChatIdsRef.current.add(chatId);
         // Also empty the cached query, otherwise the "Sync DB messages" effect
         // repopulates from the stale 5-min cache and the cleared messages come
         // back when the user revisits the chat.

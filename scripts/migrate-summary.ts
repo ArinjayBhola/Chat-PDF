@@ -1,10 +1,9 @@
-import "dotenv/config";
-import { db } from "@/lib/db";
-import { chats } from "@/lib/db/schema";
-import { desc, isNull, eq } from "drizzle-orm";
-import { generateSummaryAndQuestions } from "@/lib/summary-service";
+// Retired legacy script. The current `chats` schema does not persist summaries
+// or suggested questions, so this backfill has no valid destination.
+console.error("Summary backfill is unavailable: the current chat schema does not store summaries or suggested questions.");
+process.exitCode = 1;
 
-async function main() {
+/* async function main() {
   console.log("Fetching recent chats without summaries...");
   
   // Get last 5 chats that don't have a summary
@@ -43,4 +42,4 @@ async function main() {
   process.exit(0);
 }
 
-main().catch(console.error);
+main().catch(console.error); */

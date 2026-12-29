@@ -11,6 +11,7 @@ import MobileNav from "@/components/MobileNav";
 import UserMenu from "@/components/UserMenu";
 import { checkSubscriptionForUser } from "@/lib/subscription";
 import ThemeToggle from "@/components/ThemeToggle";
+import { ChatWorkspaceProvider } from "@/components/providers/ChatWorkspaceContext";
 
 type Props = {
   children: React.ReactNode;
@@ -33,6 +34,7 @@ const ChatLayout = async ({ children }: Props) => {
   ]);
 
   return (
+    <ChatWorkspaceProvider value={{ isPro, chatCount: _chats.length }}>
     <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-background text-foreground md:flex-row">
       <div className="glass-nav z-20 flex shrink-0 items-center justify-between border-b border-border p-4 pt-[max(env(safe-area-inset-top),1rem)] md:hidden">
         <div className="flex items-center gap-3">
@@ -56,6 +58,7 @@ const ChatLayout = async ({ children }: Props) => {
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
     </div>
+    </ChatWorkspaceProvider>
   );
 };
 

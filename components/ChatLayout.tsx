@@ -10,12 +10,11 @@ import { Button } from "@/components/ui/button";
 import { ShareDialog } from "./ShareDialog";
 import { cn } from "@/lib/utils";
 import { useViewer } from "./providers/ViewerContext";
-import { LuFileBox, LuFileX, LuShare2, LuRotateCcw, LuNotebook, LuBrain, LuTrash2 } from "react-icons/lu";
+import { LuFileBox, LuFileX, LuRotateCcw, LuNotebook } from "react-icons/lu";
 import toast from "react-hot-toast";
 import axios from "axios";
 import NotesSidebar from "@/components/NotesSidebar";
 import { FloatingMenu, SelectionAction } from "./FloatingMenu";
-import MindMapDialog from "@/components/MindMapDialog";
 import ClearChatModal from "@/components/ClearChatModal";
 
 type Props = {
@@ -31,7 +30,6 @@ export default function ChatLayout({ chat, isOwner, session, isSharedView = fals
   const [isMobileLayout, setIsMobileLayout] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [isNotesOpen, setIsNotesOpen] = useState(false);
-  const [isMindMapOpen, setIsMindMapOpen] = useState(false);
   const [isClearChatOpen, setIsClearChatOpen] = useState(false);
   const [isClearingChat, setIsClearingChat] = useState(false);
   const [notesRefreshKey, setNotesRefreshKey] = useState(0);
@@ -56,6 +54,17 @@ export default function ChatLayout({ chat, isOwner, session, isSharedView = fals
     return () => media.removeEventListener("change", updateLayout);
   }, []);
 
+  useEffect(() => {
+    const handleChatMenuAction = (event: Event) => {
+      const detail = (event as CustomEvent<{ chatId: string; action: "share" | "clear" }>).detail;
+      if (!isOwner || detail?.chatId !== chat.id) return;
+      if (detail.action === "share") setIsShareOpen(true);
+      if (detail.action === "clear") setIsClearChatOpen(true);
+    };
+    window.addEventListener("chat-menu-action", handleChatMenuAction);
+    return () => window.removeEventListener("chat-menu-action", handleChatMenuAction);
+  }, [chat.id, isOwner]);
+
   const handleNoteAdded = () => {
     setNotesRefreshKey((prev) => prev + 1);
   };
@@ -77,18 +86,6 @@ export default function ChatLayout({ chat, isOwner, session, isSharedView = fals
 
   const headerActions = (
     <div className="flex items-center gap-1.5 sm:gap-2">
-      {session?.user && (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setIsMindMapOpen(true)}
-          className="flex items-center gap-2 h-8 px-2.5 sm:px-3 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all duration-200 active:scale-95"
-          title="Mind Map"
-        >
-          <LuBrain className="w-4 h-4" />
-          <span className="hidden sm:inline text-xs font-semibold">Mind Map</span>
-        </Button>
-      )}
       {session?.user && (
         <Button
           variant="ghost"
@@ -117,29 +114,6 @@ export default function ChatLayout({ chat, isOwner, session, isSharedView = fals
         <LuRotateCcw className="w-4 h-4" />
         <span className="hidden sm:inline text-xs font-semibold">Reload</span>
       </Button>
-      {isOwner && (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setIsShareOpen(true)}
-          className="flex items-center gap-2 h-8 px-2.5 sm:px-3 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all duration-200 active:scale-95"
-        >
-          <LuShare2 className="w-4 h-4" />
-          <span className="hidden sm:inline text-xs font-semibold">Share</span>
-        </Button>
-      )}
-      {isOwner && (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setIsClearChatOpen(true)}
-          className="flex items-center gap-2 h-8 px-2.5 sm:px-3 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all duration-200 active:scale-95"
-          title="Clear Chat"
-        >
-          <LuTrash2 className="w-4 h-4" />
-          <span className="hidden sm:inline text-xs font-semibold">Clear</span>
-        </Button>
-      )}
       <Button
         variant="ghost"
         size="sm"
@@ -316,18 +290,6 @@ export default function ChatLayout({ chat, isOwner, session, isSharedView = fals
           onOpenChange={setIsShareOpen}
           chatId={chat.id}
           initialData={shareData}
-        />
-      )}
-      {session?.user && (
-        <MindMapDialog
-          chatId={chat.id}
-          isOpen={isMindMapOpen}
-          onClose={() => {
-            setIsMindMapOpen(false);
-            // If user is on the chat tab on mobile, switch to file so the page-jump is visible
-            setActiveMobileTab("file");
-          }}
-          fileName={chat.fileName}
         />
       )}
       <ClearChatModal

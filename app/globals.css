@@ -190,6 +190,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
+.chat-rename-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
 
 /* The composer owns the focus treatment; do not stack the global textarea outline inside it. */
 .chat-composer:focus-within {

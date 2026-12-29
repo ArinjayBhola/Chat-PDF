@@ -1,7 +1,7 @@
 // UI REDESIGN
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { LuUndo2 } from "react-icons/lu";
 
@@ -15,6 +15,17 @@ type UndoToastProps = {
 
 export function UndoToast({ message, toastId, duration = 5000, onUndo, onExpire }: UndoToastProps) {
   const [remaining, setRemaining] = useState(duration);
+  const completedRef = useRef(false);
+  const callbacksRef = useRef({ onUndo, onExpire });
+  callbacksRef.current = { onUndo, onExpire };
+
+  const finish = useCallback((action: "undo" | "expire") => {
+    if (completedRef.current) return;
+    completedRef.current = true;
+    toast.dismiss(toastId);
+    if (action === "undo") callbacksRef.current.onUndo();
+    else callbacksRef.current.onExpire();
+  }, [toastId]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -28,41 +39,36 @@ export function UndoToast({ message, toastId, duration = 5000, onUndo, onExpire 
     }, 100);
 
     const timeout = setTimeout(() => {
-      toast.dismiss(toastId);
-      onExpire();
+      finish("expire");
     }, duration);
 
     return () => {
       clearInterval(interval);
       clearTimeout(timeout);
     };
-  }, [duration, toastId, onExpire]);
+  }, [duration, finish]);
 
   const progress = remaining / duration;
   const seconds = Math.ceil(remaining / 1000);
 
   return (
-    <div className="flex items-center gap-3 min-w-[280px]">
-      <div className="flex-1 min-w-0">
+    <div className="flex w-full flex-wrap items-center gap-2.5 sm:flex-nowrap sm:gap-3">
+      <div className="min-w-0 flex-1 basis-full sm:basis-auto">
         <p className="text-sm font-medium text-foreground truncate">{message}</p>
         <p className="text-xs text-muted-foreground mt-0.5">{seconds}s to undo</p>
       </div>
       <button
-        onClick={() => {
-          toast.dismiss(toastId);
-          onUndo();
-        }}
-        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors shrink-0"
+        type="button"
+        onClick={() => finish("undo")}
+        className="flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 shrink-0"
       >
         <LuUndo2 className="w-3.5 h-3.5" />
         Undo
       </button>
       <button
-        onClick={() => {
-          toast.dismiss(toastId);
-          onExpire();
-        }}
-        className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-destructive/10 text-destructive hover:bg-destructive hover:text-destructive-foreground transition-all shrink-0"
+        type="button"
+        onClick={() => finish("expire")}
+        className="min-h-9 whitespace-nowrap rounded-lg bg-destructive px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-destructive/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive focus-visible:ring-offset-2 shrink-0"
       >
         Delete Now
       </button>
@@ -84,15 +90,17 @@ type UndoableActionOptions = {
   onConfirm: () => void;
 };
 
+let undoToastSequence = 0;
+
 export function showUndoToast({ message, duration = 5000, onUndo, onConfirm }: UndoableActionOptions) {
-  const toastId = `undo-${Date.now()}`;
+  const toastId = `undo-${Date.now()}-${++undoToastSequence}`;
 
   toast.custom(
     (t) => (
       <div
         className={`${
           t.visible ? "animate-in slide-in-from-bottom-5 fade-in-0" : "animate-out slide-out-to-right-5 fade-out-0"
-        } relative bg-background border border-border shadow-lg rounded-lg p-3 pointer-events-auto`}
+        } relative w-[min(calc(100vw-2rem),34rem)] rounded-xl border border-border bg-background p-3 shadow-xl pointer-events-auto sm:p-4`}
       >
         <UndoToast
           message={message}
@@ -105,7 +113,8 @@ export function showUndoToast({ message, duration = 5000, onUndo, onConfirm }: U
     ),
     {
       id: toastId,
-      duration: duration + 500, // slightly longer than internal timer
+      // UndoToast owns the timer so dismiss/confirm can only run once.
+      duration: Infinity,
       position: "bottom-center",
     }
   );

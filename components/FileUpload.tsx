@@ -9,19 +9,21 @@ import axios from "axios";
 import toast from "react-hot-toast";
 import { useRouter } from "next/navigation";
 import { FaInbox } from "react-icons/fa";
+import { useOptionalChatWorkspace } from "@/components/providers/ChatWorkspaceContext";
 
 type Props = {
   isPro: boolean;
   chatCount: number;
-  children?: ({ isUploading }: { isUploading: boolean }) => React.ReactNode;
+  children?: ({ isUploading, isDragActive, isDisabled }: { isUploading: boolean; isDragActive: boolean; isDisabled: boolean }) => React.ReactNode;
 };
 
 const FileUpload = ({ isPro, chatCount, children }: Props) => {
   const [uploading, setUploading] = useState(false);
+  const workspace = useOptionalChatWorkspace();
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  const { mutate, isPending } = useMutation({
+  const { mutateAsync, isPending } = useMutation({
     mutationFn: async ({ file_key, file_name }: { file_key: string; file_name: string }) => {
       const response = await axios.post("/api/create-chat", {
         file_key,
@@ -55,44 +57,41 @@ const FileUpload = ({ isPro, chatCount, children }: Props) => {
       }
       try {
         setUploading(true);
+        workspace?.setUploadInProgress(true);
         const data = await uploadToS3(file);
         if (!data?.file_key || !data?.file_name) {
           toast.error("Something went wrong");
           return;
         }
-        mutate(data, {
-          onSuccess: ({ chat_id }) => {
-            toast.success("Chat Created");
-            queryClient.invalidateQueries({ queryKey: ["chats-list"] });
-            router.push(`/chat/${chat_id}`);
-          },
-          onError: (error: unknown) => {
-            const axiosError = error as { response?: { status: number } };
-            if (axiosError.response?.status === 403) {
-              toast.error("Free limit reached! Upgrade to Pro to upload more.");
-            } else {
-              toast.error("Error creating chat");
-            }
-            console.error(error);
-          },
-        });
+        const { chat_id } = await mutateAsync(data);
+        toast.success("Chat Created");
+        queryClient.invalidateQueries({ queryKey: ["chats-list"] });
+        router.push(`/chat/${chat_id}`);
       } catch (error) {
-        console.log(error);
+        const axiosError = error as { response?: { status: number } };
+        if (axiosError.response?.status === 403) {
+          toast.error("Free limit reached! Upgrade to Pro to upload more.");
+        } else {
+          toast.error("Error uploading or creating chat");
+        }
+        console.error(error);
       } finally {
         setUploading(false);
+        workspace?.setUploadInProgress(false);
       }
     },
   });
 
   // Check upload limit
   const isFreeLimitReached = !isPro && chatCount >= 3;
-  const isUploading = uploading || isPending;
+  const isUploading = uploading || isPending || Boolean(workspace?.uploadInProgress);
+  const isDisabled = isFreeLimitReached || isUploading;
 
   if (children) {
     return (
-      <div {...getRootProps()} className="w-full">
-        {!isFreeLimitReached && <input {...getInputProps()} />}
-        {children({ isUploading })}
+      <div {...(isDisabled ? {} : getRootProps())} className="w-full">
+        {!isDisabled && <input {...getInputProps()} />}
+        {children({ isUploading, isDragActive, isDisabled })}
       </div>
     );
   }
