@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { users as analyticsUsers } from "./auth-schema";
-import { pgTable, text, timestamp, pgEnum, uuid, index, bigint, integer, date, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, pgEnum, uuid, index, bigint, integer, date, primaryKey, jsonb } from "drizzle-orm/pg-core";
 
 // Export auth schema
 export * from "./auth-schema";
@@ -147,6 +147,21 @@ export const adminAccessLogs = pgTable("admin_access_logs", {
  id: uuid("id").primaryKey(), actorId: text("actor_id"), outcome: text("outcome").notNull(), action: text("action").notNull(),
  createdAt: timestamp("created_at").notNull().defaultNow(),
 }, t => ({ createdIdx: index("admin_access_logs_created_idx").on(t.createdAt) }));
+
+export const appSettings = pgTable("app_settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+export const providerRequestUsage = pgTable("provider_request_usage", {
+  id: uuid("id").primaryKey(),
+  provider: text("provider").notNull(),
+  model: text("model").notNull(),
+  feature: text("feature").notNull(),
+  inputTokens: integer("input_tokens").notNull().default(0),
+  outputTokens: integer("output_tokens").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, table => ({ createdModelIdx: index("provider_request_usage_created_model_idx").on(table.createdAt, table.model) }));
 
 export const dailyActivityIst = pgTable("daily_activity_ist", {
  userId: text("user_id").notNull().references(() => analyticsUsers.id, { onDelete: "cascade" }),

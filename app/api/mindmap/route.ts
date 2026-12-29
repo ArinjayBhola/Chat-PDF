@@ -1,4 +1,4 @@
-import { recordModelUsage, recordProviderError } from "@/lib/analytics";
+import { recordModelUsage, recordProviderError, recordProviderRequest, recordProviderRequestTokens } from "@/lib/analytics";
 import { NextResponse } from "next/server";
 import { google } from "@ai-sdk/google";
 import { groq } from "@ai-sdk/groq";
@@ -11,6 +11,7 @@ import { eq } from "drizzle-orm";
 import { convertToAscii } from "@/lib/utils";
 import { getEmbeddings } from "@/lib/embeddings";
 import { getPineconeIndex } from "@/lib/pinecone-client";
+import { getModelProviderOrder, PROVIDER_MODELS } from "@/lib/model-routing";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -163,34 +164,31 @@ export async function POST(req: Request) {
   const userPrompt = buildUserPrompt(context);
 
   let raw = "";
-  try {
-    const r = await generateText({
-      model: google("gemini-2.5-flash"),
-      onFinish: async () => { await recordModelUsage(session.user.id, "gemini-2.5-flash", "mindmap"); },
-      system: SYSTEM_PROMPT,
-      prompt: userPrompt,
-      maxRetries: 0,
-    });
-    raw = r.text;
-  } catch (e) {
-    await recordProviderError("google", "gemini-2.5-flash", "mindmap", e);
-    console.warn("Gemini failed for mindmap, using Groq fallback", e);
+  const providerOrder = await getModelProviderOrder();
+  let generationError: unknown;
+  for (const provider of providerOrder) {
+    const modelName = PROVIDER_MODELS[provider].modelId;
     try {
+      const requestId = await recordProviderRequest(provider, modelName, "mindmap");
       const r = await generateText({
-        model: groq("llama-3.3-70b-versatile"),
-      onFinish: async () => { await recordModelUsage(session.user.id, "llama-3.3-70b-versatile", "mindmap"); },
+        model: provider === "gemini" ? google(modelName) : groq(modelName),
+        onFinish: async () => { await recordModelUsage(session.user.id, modelName, "mindmap"); },
         system: SYSTEM_PROMPT,
         prompt: userPrompt,
+        maxRetries: 0,
       });
+      await recordProviderRequestTokens(requestId, r.usage.inputTokens, r.usage.outputTokens);
       raw = r.text;
-    } catch (e2) {
-      await recordProviderError("groq", "llama-3.3-70b-versatile", "mindmap", e2);
-      console.error("Both providers failed for mindmap", e2);
-      return NextResponse.json(
-        { error: "AI service unavailable. Please try again." },
-        { status: 503 }
-      );
+      break;
+    } catch (error) {
+      generationError = error;
+      await recordProviderError(provider === "gemini" ? "google" : "groq", modelName, "mindmap", error);
+      console.warn(`${provider} failed for mindmap; trying next configured provider`, error);
     }
+  }
+  if (!raw) {
+    console.error("All configured providers failed for mindmap", generationError);
+    return NextResponse.json({ error: "AI service unavailable. Please try again." }, { status: 503 });
   }
 
   const parsed = extractJson(raw);

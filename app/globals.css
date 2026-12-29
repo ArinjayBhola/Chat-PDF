@@ -191,6 +191,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   outline-offset: 2px;
 }
 
+/* The composer owns the focus treatment; do not stack the global textarea outline inside it. */
+.chat-composer:focus-within {
+  outline: 2px solid color-mix(in srgb, var(--ring) 58%, transparent);
+  outline-offset: 2px;
+}
+.chat-composer textarea { resize: none; }
+.chat-composer textarea:focus-visible { outline: none; box-shadow: none; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

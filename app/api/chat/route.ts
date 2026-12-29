@@ -1,16 +1,17 @@
 import { accountStream } from "@/lib/account-stream";
-import { recordModelUsage, recordProviderError } from "@/lib/analytics";
+import { recordModelUsage, recordProviderError, recordProviderRequest, recordProviderRequestTokens } from "@/lib/analytics";
 import { getContext } from "@/lib/context";
 import { db } from "@/lib/db";
 import { chats, messages as _messages } from "@/lib/db/schema";
 import { google } from "@ai-sdk/google";
 import { groq } from "@ai-sdk/groq";
-import { streamText, generateText, convertToModelMessages, smoothStream, UIMessage, createUIMessageStreamResponse } from "ai";
+import { streamText, generateText, convertToModelMessages, smoothStream, UIMessage } from "ai";
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import Exa from "exa-js";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
+import { getModelProviderOrder, PROVIDER_MODELS } from "@/lib/model-routing";
 
 export const runtime = "nodejs";
 
@@ -32,8 +33,9 @@ let geminiHealthyUntil = 0;
 async function isGeminiHealthy(): Promise<boolean> {
   if (Date.now() < geminiHealthyUntil) return true;
   try {
-    await generateText({
-      model: google("gemini-2.5-flash"),
+    const requestId = await recordProviderRequest("gemini", PROVIDER_MODELS.gemini.modelId, "health_probe");
+    const result = await generateText({
+      model: google(PROVIDER_MODELS.gemini.modelId),
       prompt: "ping",
       // AI SDK v5+ renamed maxTokens -> maxOutputTokens. The old key was
       // silently ignored, so the probe was generating a full-length reply and
@@ -41,19 +43,20 @@ async function isGeminiHealthy(): Promise<boolean> {
       maxOutputTokens: 1,
       maxRetries: 0,
     } as any);
+    await recordProviderRequestTokens(requestId, result.usage.inputTokens, result.usage.outputTokens);
     geminiHealthyUntil = Date.now() + GEMINI_HEALTH_TTL_MS;
     return true;
   } catch (e) {
-    await recordProviderError("google", "gemini-2.5-flash", "health_probe", e);
+    await recordProviderError("google", PROVIDER_MODELS.gemini.modelId, "health_probe", e);
     console.warn("[MODEL_STATS] Gemini health probe failed:", e instanceof Error ? e.message : e);
     geminiHealthyUntil = 0;
     return false;
   }
 }
 
-export async function POST(req: Request) {
+async function handleChatRequest(req: Request) {
   const session = await getServerSession(authOptions);
-  const { messages, chatId, body } = await req.json();
+  const { messages, chatId, body, trigger } = await req.json();
   const { webSearch } = body;
   const _chats = await db.select().from(chats).where(eq(chats.id, chatId));
   if (_chats.length != 1) {
@@ -74,31 +77,29 @@ export async function POST(req: Request) {
   const lastMessage = messages[messages.length - 1];
   const lastText = lastMessage.parts[0].text;
 
-  // Persist the user's message; this is independent of building the prompt
-  // context, so run them concurrently instead of blocking the stream on the
-  // DB write first.
-  const saveUserMessage = db.insert(_messages).values({
-    id: crypto.randomUUID(),
-    chatsId: chatId,
-    content: lastText,
-    createdAt: new Date(),
-    role: "user",
-    senderId: session?.user?.id,
-    senderName: session?.user?.name || "Collaborator",
-  });
+  // Save the user's prompt before retrieval or provider work. If either later
+  // fails, the request is still visible after a reload and can be retried.
+  if (trigger !== "regenerate-message") {
+    await db.insert(_messages).values({
+      id: crypto.randomUUID(),
+      chatsId: chatId,
+      content: lastText,
+      createdAt: new Date(),
+      role: "user",
+      senderId: session?.user?.id,
+      senderName: session?.user?.name || "Collaborator",
+    });
+  }
 
   let promptContent = "";
 
   if (webSearch) {
-    const [, result] = await Promise.all([
-      saveUserMessage,
-      exa.searchAndContents(lastText, {
-        type: "neural",
-        useAutoprompt: true,
-        numResults: 3,
-        text: true,
-      }),
-    ]);
+    const result = await exa.searchAndContents(lastText, {
+      type: "neural",
+      useAutoprompt: true,
+      numResults: 3,
+      text: true,
+    });
 
     const searchContext = result.results
       .map((r: any) => `Title: ${r.title}\nURL: ${r.url}\nContent: ${r.text}`)
@@ -114,10 +115,7 @@ export async function POST(req: Request) {
       END WEB SEARCH RESULTS
       `;
   } else {
-    const [, context] = await Promise.all([
-      saveUserMessage,
-      getContext(lastText.replace(/\n/g, " "), fileKey),
-    ]);
+    const context = await getContext(lastText.replace(/\n/g, " "), fileKey);
 
     promptContent = `You are a helpful and expert AI assistant.${FORMATTING_INSTRUCTIONS}
       
@@ -144,7 +142,7 @@ export async function POST(req: Request) {
 
   // Only send the tail of the conversation to the model. The client's useChat
   // posts the entire history every turn, so without a cap the prompt (system
-  // context + every past message) grows unbounded — slower responses and
+  // context plus every past message grows unbounded, making responses slower
   // hitting provider rate limits far sooner. The retrieval CONTEXT BLOCK
   // carries the document knowledge, so a short recent window is enough.
   const MAX_HISTORY_MESSAGES = 10;
@@ -164,79 +162,65 @@ export async function POST(req: Request) {
   const coreMessages = await convertToModelMessages(conversationMessages);
 
   const live=accountStream(session!.user.id,req.signal);
-  // Manual fallback for streaming
-  try {
-    // UNCOMMENT THE LINE BELOW TO TEST GROQ FALLBACK
-    // throw new Error("Simulated Gemini Failure for testing fallback");
-
-    // Use a cached health check instead of probing Gemini on every request.
-    if (!(await isGeminiHealthy())) {
-      throw new Error("Gemini unavailable (cached health check)");
-    }
-
-    const result = streamText({
-      abortSignal: live.signal,
-      onAbort: () => { live.dispose(); },
-      model: google("gemini-2.5-flash"),
-      onError: async ({ error }) => { live.dispose(); await recordProviderError("google", "gemini-2.5-flash", "chat", error); },
-      system: promptContent,
-      messages: coreMessages,
-      maxRetries: 0,
-      maxOutputTokens: 1500,
-      experimental_transform: smoothStream(),
-      async onFinish({ text }) {
-        live.dispose();
-        await saveMessageToDb(chatId, text, "system");
-          await recordModelUsage(session!.user.id, "gemini-2.5-flash", "chat");
-      },
-    });
-
-    // streamText resolves before the model finishes, so a Gemini failure that
-    // happens mid-stream lands here (in the response stream) rather than in the
-    // catch below. Surface it as readable text instead of a silently broken
-    // stream. (Provider errors before any token still hit the catch/Groq path.)
-    return result.toUIMessageStreamResponse({
-      onError: (error) => {
-        console.warn("!!! GEMINI STREAM ERROR !!!", error instanceof Error ? error.message : error);
-        return "⚠️ The response was interrupted. Please resend your message.";
-      },
-    });
-  } catch (e) {
-    if (live.signal.aborted) {live.dispose();return new NextResponse(null,{status:401});}
-    console.warn("!!! GEMINI FAILURE !!!", e instanceof Error ? e.message : e);
-    console.log("[MODEL_STATS] Falling back to Groq Llama 3.3...");
+  // Provider priority is read from the admin-managed setting for each request.
+  // A failure after streaming has begun remains a stream error because switching
+  // providers mid-response would duplicate or corrupt the assistant message.
+  const providerOrder = await getModelProviderOrder();
+  let lastError: unknown;
+  for (const provider of providerOrder) {
+    const modelName = PROVIDER_MODELS[provider].modelId;
     try {
+      if (provider === "gemini" && !(await isGeminiHealthy())) {
+        throw new Error("Gemini unavailable (cached health check)");
+      }
+      const requestId = await recordProviderRequest(provider, modelName, "chat");
       const result = streamText({
-      abortSignal: live.signal,
-      onAbort: () => { live.dispose(); },
-        model: groq("llama-3.3-70b-versatile"),
-      onError: async ({ error }) => { live.dispose(); await recordProviderError("groq", "llama-3.3-70b-versatile", "chat", error); },
+        abortSignal: live.signal,
+        onAbort: () => { live.dispose(); },
+        model: provider === "gemini" ? google(modelName) : groq(modelName),
+        onError: async ({ error }) => {
+          live.dispose();
+          await recordProviderError(provider === "gemini" ? "google" : "groq", modelName, "chat", error);
+        },
         system: promptContent,
         messages: coreMessages,
-        maxOutputTokens: 1500,
+        maxRetries: 0,
+        maxOutputTokens: 4096,
         experimental_transform: smoothStream(),
-        async onFinish({ text }) {
-        live.dispose();
-          await saveMessageToDb(chatId, text, "system");
-            await recordModelUsage(session!.user.id, "llama-3.3-70b-versatile", "chat");
+        async onFinish({ text, usage, finishReason }) {
+          live.dispose();
+          await recordProviderRequestTokens(requestId, usage.inputTokens, usage.outputTokens);
+          const savedText = finishReason === "length"
+            ? `${text}\n\n> This response reached the model’s output limit and may be incomplete. Ask me to continue.`
+            : text;
+          await saveMessageToDb(chatId, savedText, "system");
+          await recordModelUsage(session!.user.id, modelName, "chat");
         },
       });
-      console.log("[MODEL_STATS] Groq stream initialized successfully.");
       return result.toUIMessageStreamResponse({
         onError: (error) => {
-          console.error("[MODEL_STATS] Groq stream error:", error instanceof Error ? error.message : error);
-          return "⚠️ AI service is currently unavailable. Please try again later.";
+          console.error(`${provider} stream error:`, error instanceof Error ? error.message : error);
+          return "The response was interrupted. Please resend your message.";
         },
       });
-    } catch (groqError) {
-      live.dispose();
-      console.error("[MODEL_STATS] FATAL: Groq fallback also failed!", groqError);
-      return createUIMessageStreamResponse({
-        id: crypto.randomUUID(),
-        role: "assistant",
-        parts: [{ type: "text", text: "⚠️ AI service is currently unavailable. Please try again later." }],
-      } as any);
+    } catch (error) {
+      if (live.signal.aborted) { live.dispose(); return new NextResponse(null, { status: 401 }); }
+      lastError = error;
+      await recordProviderError(provider === "gemini" ? "google" : "groq", modelName, "chat", error);
+      console.warn(`${provider} failed before the chat stream started; trying next configured provider`, error);
     }
+  }
+  live.dispose();
+  console.error("All configured providers failed for chat", lastError);
+  return NextResponse.json({ error: "AI service is currently unavailable. Please try again." }, { status: 503 });
+}
+
+export async function POST(req: Request) {
+  try {
+    return await handleChatRequest(req);
+  } catch (error) {
+    console.error("Chat request failed before a response stream was returned", error);
+    return NextResponse.json({ error: "Your message could not be completed. Please try again." }, { status: 500 });
   }
 }
 

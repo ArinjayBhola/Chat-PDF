@@ -1,14 +1,17 @@
 import { accountStream } from "@/lib/account-stream";
-import { recordModelUsage, recordProviderError } from "@/lib/analytics";
+import { recordModelUsage, recordProviderError, recordProviderRequest, recordProviderRequestTokens } from "@/lib/analytics";
 import { getContext } from "@/lib/context";
 import { db } from "@/lib/db";
 import { chats, comparisons, comparisonMessages } from "@/lib/db/schema";
 import { google } from "@ai-sdk/google";
+import { groq } from "@ai-sdk/groq";
 import { streamText, convertToModelMessages, ModelMessage, smoothStream, UIMessage } from "ai";
 import { eq, and } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
+import { getModelProviderOrder } from "@/lib/model-routing";
+import { PROVIDER_MODELS } from "@/lib/model-routing";
 
 export const runtime = "nodejs";
 
@@ -210,28 +213,45 @@ ${contextBlock}`;
   const coreMessages = await convertToModelMessages(conversationMessages);
 
   const live=accountStream(session.user.id,req.signal);
-  const result = streamText({
-    abortSignal: live.signal,
-    onAbort: () => { live.dispose(); },
-    model: google("gemini-2.5-flash"),
-      onError: async ({ error }) => { live.dispose(); await recordProviderError("google", "gemini-2.5-flash", "compare", error); },
-    messages: [prompt, ...coreMessages],
-    maxOutputTokens: 2000,
-    experimental_transform: smoothStream(),
-    async onFinish({ text }) {
-      live.dispose();
-      await recordModelUsage(session.user.id, "gemini-2.5-flash", "compare");
-      if (comparisonId) {
-        await db.insert(comparisonMessages).values({
-          id: crypto.randomUUID(),
-          comparisonId,
-          content: text,
-          role: "system",
-          createdAt: new Date(),
-        });
-      }
-    },
-  });
-
-  return result.toUIMessageStreamResponse();
+  let lastError: unknown;
+  for (const provider of await getModelProviderOrder()) {
+    const modelName = PROVIDER_MODELS[provider].modelId;
+    try {
+      const requestId = await recordProviderRequest(provider, modelName, "compare");
+      const result = streamText({
+        abortSignal: live.signal,
+        onAbort: () => { live.dispose(); },
+        model: provider === "gemini" ? google(modelName) : groq(modelName),
+        onError: async ({ error }) => { live.dispose(); await recordProviderError(provider === "gemini" ? "google" : "groq", modelName, "compare", error); },
+        messages: [prompt, ...coreMessages],
+        maxRetries: 0,
+        maxOutputTokens: 2000,
+        experimental_transform: smoothStream(),
+        async onFinish({ text, usage }) {
+          live.dispose();
+          await recordProviderRequestTokens(requestId, usage.inputTokens, usage.outputTokens);
+          await recordModelUsage(session.user.id, modelName, "compare");
+          if (comparisonId) {
+            await db.insert(comparisonMessages).values({
+              id: crypto.randomUUID(),
+              comparisonId,
+              content: text,
+              role: "system",
+              createdAt: new Date(),
+            });
+          }
+        },
+      });
+      return result.toUIMessageStreamResponse({
+        onError: () => "The comparison response was interrupted. Please try again.",
+      });
+    } catch (error) {
+      lastError = error;
+      await recordProviderError(provider === "gemini" ? "google" : "groq", modelName, "compare", error);
+      console.warn(`${provider} failed before the comparison stream started; trying configured fallback`, error);
+    }
+  }
+  live.dispose();
+  console.error("All configured providers failed for comparison", lastError);
+  return NextResponse.json({ error: "AI service unavailable. Please try again." }, { status: 503 });
 }

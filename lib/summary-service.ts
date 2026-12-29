@@ -1,9 +1,13 @@
 import { downloadFromS3 } from "./s3-server";
 import { google } from "@ai-sdk/google";
+import { groq } from "@ai-sdk/groq";
 import { generateObject } from "ai";
 import { z } from "zod";
 import { extractText } from "./text-extractor";
 import { getFileCategory } from "./file-utils";
+import { getModelProviderOrder } from "./model-routing";
+import { PROVIDER_MODELS } from "./model-routing";
+import { recordProviderRequest, recordProviderRequestTokens } from "./analytics";
 
 // Schema for the structured output we want from Gemini
 const SummarySchema = z.object({
@@ -33,11 +37,8 @@ export async function generateSummaryAndQuestions(file_key: string) {
         fullText = fullText.substring(0, 50000) + "...(truncated)";
     }
 
-    // 3. Generate Summary & Questions using Gemini
-    const { object } = await generateObject({
-      model: google("gemini-2.5-flash"), // Using the same model as chat
-      schema: SummarySchema,
-      prompt: `
+    // 3. Generate summary and questions using the admin-configured provider order.
+    const prompt = `
         You are an intelligent document assistant.
         Analyze the following text extracted from a ${fileCategory} file.
 
@@ -46,8 +47,28 @@ export async function generateSummaryAndQuestions(file_key: string) {
 
         DOCUMENT TEXT:
         ${fullText}
-      `,
-    });
+      `;
+    let object: z.infer<typeof SummarySchema> | undefined;
+    let lastError: unknown;
+    for (const provider of await getModelProviderOrder()) {
+      try {
+        const modelName = PROVIDER_MODELS[provider].modelId;
+        const requestId = await recordProviderRequest(provider, modelName, "summary");
+        const result = await generateObject({
+          model: provider === "gemini" ? google(modelName) : groq(modelName),
+          schema: SummarySchema,
+          prompt,
+          maxRetries: 0,
+        });
+        await recordProviderRequestTokens(requestId, result.usage.inputTokens, result.usage.outputTokens);
+        object = result.object;
+        break;
+      } catch (error) {
+        lastError = error;
+        console.warn(`${provider} failed to generate document summary; trying configured fallback`, error);
+      }
+    }
+    if (!object) throw lastError || new Error("No configured model provider returned a summary");
 
     return object;
 

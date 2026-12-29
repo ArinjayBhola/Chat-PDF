@@ -114,7 +114,7 @@ export default function ChatComponent({
     refetchOnWindowFocus: false,
   });
 
-  const { messages, setMessages, sendMessage, status } = useChat({
+  const { messages, setMessages, sendMessage, regenerate, clearError, stop, status, error } = useChat({
     transport: new DefaultChatTransport({
       prepareSendMessagesRequest: ({ messages, ...data }) => ({
         body: {
@@ -125,6 +125,7 @@ export default function ChatComponent({
       }),
     }),
   });
+  const [requestTimeout, setRequestTimeout] = useState(false);
 
   /* Auto scroll - only when user hasn't scrolled up */
   useEffect(() => {
@@ -165,18 +166,19 @@ export default function ChatComponent({
     // Clear input first
     const question = input;
     setInput("");
-
-    await sendMessage(
-      {
-        role: "user",
-        parts: [{ type: "text", text: question }],
-      },
-      {
-        body: { webSearch },
-      },
-    );
-    // Invalidate cache so other ChatComponent instances get fresh messages
-    queryClient.invalidateQueries({ queryKey: ["chat-messages", chatId] });
+    setRequestTimeout(false);
+    clearError();
+    try {
+      await sendMessage(
+        { role: "user", parts: [{ type: "text", text: question }] },
+        { body: { webSearch } },
+      );
+    } catch {
+      // useChat exposes the error state below; keep the question in its message list.
+    } finally {
+      // Keep other chat views and the server-backed history in sync after success or failure.
+      void queryClient.invalidateQueries({ queryKey: ["chat-messages", chatId] });
+    }
   };
 
   /* Handle Selection Actions from Floating Menu */
@@ -219,34 +221,37 @@ export default function ChatComponent({
 
   const handleRegenerate = async () => {
     if (messages.length < 2 || status !== "ready") return;
-    // The last message is the AI's response, the one before is the user's prompt
-    const lastUserMessage = messages[messages.length - 2];
-    if (lastUserMessage.role !== "user") return;
-
-    // Remove the last AI response
-    setMessages(messages.slice(0, -1));
-
-    // Extract text from the custom parts structure used in this project
-    const previousQuestion = lastUserMessage.parts
-      ?.filter((part) => part.type === "text")
-      .map((part) => part.text)
-      .join("") || "";
-
-    if (!previousQuestion) return;
-
-    // Resend the last user prompt manually
-    await sendMessage(
-      {
-        role: "user",
-        parts: [{ type: "text", text: previousQuestion }],
-      },
-      {
-        body: { webSearch },
-      }
-    );
+    const lastMessage = messages[messages.length - 1];
+    if (lastMessage.role !== "assistant") return;
+    try {
+      await regenerate({ messageId: lastMessage.id, body: { webSearch } });
+    } catch {
+      // useChat updates the error state and the alert below offers another retry.
+    }
   };
 
   const isBusy = status === "submitted" || status === "streaming";
+
+  useEffect(() => {
+    if (!isBusy) return;
+    const timeout = window.setTimeout(() => {
+      setRequestTimeout(true);
+      void stop();
+    }, 120_000);
+    return () => window.clearTimeout(timeout);
+  }, [isBusy, stop]);
+
+  const retryChat = async () => {
+    setRequestTimeout(false);
+    clearError();
+    try {
+      await regenerate();
+    } catch {
+      // useChat updates its error state; the alert remains available for another retry.
+    } finally {
+      void queryClient.invalidateQueries({ queryKey: ["chat-messages", chatId] });
+    }
+  };
 
   return (
     <div className="relative h-full flex flex-col bg-background overflow-hidden">
@@ -281,13 +286,28 @@ export default function ChatComponent({
             isSharedView={isSharedView}
           />
 
+          {(error || requestTimeout) && (
+            <div role="alert" className="mx-auto mt-4 flex w-full max-w-3xl flex-col gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-foreground sm:flex-row sm:items-center sm:justify-between">
+              <p>{requestTimeout ? "This response took too long and was stopped. You can try the question again." : "The response could not be completed. You can try the question again."}</p>
+              <Button type="button" size="sm" variant="outline" className="min-h-10 shrink-0" disabled={isBusy} onClick={() => void retryChat()}>
+                Try again
+              </Button>
+            </div>
+          )}
+
           {status === "submitted" && (
-             <div className="flex justify-start px-4 mt-4 animate-in fade-in slide-in-from-bottom-2 w-full max-w-[60%]">
-              <div className="rounded-lg rounded-tl-none px-5 py-4 bg-muted text-foreground text-sm font-medium shadow-xs w-full border border-border/50">
-                <div className="space-y-2.5 animate-pulse">
-                  <div className="h-2 bg-muted-foreground/20 rounded-full w-5/6" />
-                  <div className="h-2 bg-muted-foreground/20 rounded-full w-3/4" />
-                  <div className="h-2 bg-muted-foreground/20 rounded-full w-1/2" />
+            <div className="w-full border-b border-border/40 bg-muted/40 py-5 animate-in fade-in duration-300">
+              <div className="mx-auto flex w-full max-w-4xl gap-4 px-4">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm" aria-hidden="true">
+                  <IoSparklesOutline className="h-4 w-4" />
+                </div>
+                <div className="flex min-w-0 w-full flex-col gap-1">
+                  <span className="text-xs font-bold tracking-wide text-primary">AI</span>
+                  <div role="status" aria-label="AI is responding" aria-busy="true" className="mt-2 w-full max-w-3xl space-y-2.5 py-1">
+                    <div className="h-2 rounded-full bg-muted-foreground/20 animate-pulse w-5/6" />
+                    <div className="h-2 rounded-full bg-muted-foreground/20 animate-pulse w-3/4" />
+                    <div className="h-2 rounded-full bg-muted-foreground/20 animate-pulse w-1/2" />
+                  </div>
                 </div>
               </div>
             </div>
@@ -362,7 +382,7 @@ export default function ChatComponent({
             id="chat-form"
             onSubmit={handleSubmit}
             className={cn(
-              "flex items-center gap-2 bg-card p-2 rounded-2xl border border-border shadow-sm transition-all duration-200 focus-within:ring-2 focus-within:ring-ring focus-within:border-primary/50",
+              "chat-composer flex items-center gap-2 bg-card p-2 rounded-2xl border border-border shadow-sm transition-all duration-200 focus-within:border-primary/35",
               isBusy && "opacity-90",
             )}>
             {/* Web search toggle */}

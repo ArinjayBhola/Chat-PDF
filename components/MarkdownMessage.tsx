@@ -7,6 +7,10 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 
 export default function MarkdownMessage({ children, className }: { children: string; className?: string }) {
+  // Providers sometimes return HTML line-break tags despite being asked for
+  // Markdown. Convert only this harmless formatting tag into Markdown hard
+  // breaks; keep raw HTML disabled so model output cannot inject markup.
+  const markdown = children.replace(/(?:<br\s*\/?>|&lt;br\s*\/?&gt;)/gi, "  \n");
   return (
     <div className={className}>
       <ReactMarkdown
@@ -31,7 +35,7 @@ export default function MarkdownMessage({ children, className }: { children: str
           td: ({ children }) => <td className="border border-border px-2 py-1">{children}</td>,
         }}
       >
-        {children}
+        {markdown}
       </ReactMarkdown>
     </div>
   );

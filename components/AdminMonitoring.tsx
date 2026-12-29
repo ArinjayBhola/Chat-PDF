@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { sql } from "drizzle-orm";
 import { storageThreshold } from "@/lib/admin-policy";
 import { Table } from "@/components/admin/AdminUI";
+import Link from "next/link";
 // Render only after the parent page has authorized and audited the administrator.
 function Grid({ heads, rows }: { heads: string[]; rows: string[][] }) {
  return <Table heads={heads} rows={rows} />;
@@ -42,8 +43,13 @@ export async function ProviderMonitoring() {
  return <> <section className="rounded-2xl border border-border bg-card p-4 shadow-sm"><h2 className="mb-2 text-lg font-semibold">Provider errors - last 30 days</h2><p className="mb-3 text-sm text-muted-foreground">AI chat, comparison, mind map and health-probe failures. Safe categories only; prompts, documents, raw error messages, and API keys are excluded. Fallback responses may still succeed.</p><Grid heads={["Provider","Model","Feature","Category","Errors","Last error (IST)"]} rows={errors.rows.map(r=>[String(r.provider),String(r.model),String(r.feature),String(r.category),String(r.events),adminDate(r.latest)])}/></section>
 </>;
 }
-export async function AccessMonitoring() {
- const audit=await db.execute(sql`SELECT actor_id,outcome,action,created_at FROM admin_access_logs ORDER BY created_at DESC,id DESC LIMIT 100`);
- return <> <section className="rounded-2xl border border-border bg-card p-4 shadow-sm"><h2 className="mb-2 text-lg font-semibold">Admin access log</h2><p className="mb-3 text-sm text-muted-foreground">Latest 100 allowed and denied dashboard requests. Actor IDs refer to signed-in accounts; anonymous attempts have no actor. Search terms and credentials are excluded.</p><Grid heads={["Time (IST)","Actor ID","Result","Action"]} rows={audit.rows.map(r=>[adminDate(r.created_at),String(r.actor_id || "Anonymous"),String(r.outcome),String(r.action)])}/></section>
+export async function AccessMonitoring({ page }: { page: number }) {
+ const pageSize=50;
+ const offset=(page-1)*pageSize;
+ const audit=await db.execute(sql`SELECT actor_id,outcome,action,created_at FROM admin_access_logs ORDER BY created_at DESC,id DESC LIMIT ${pageSize+1} OFFSET ${offset}`);
+ const hasNext=audit.rows.length>pageSize;
+ const rows=audit.rows.slice(0,pageSize);
+ return <> <section className="rounded-2xl border border-border bg-card p-4 shadow-sm"><h2 className="mb-2 text-lg font-semibold">Admin access log</h2><p className="mb-3 text-sm text-muted-foreground">Showing up to 50 allowed and denied dashboard requests per page. Actor IDs refer to signed-in accounts; anonymous attempts have no actor. Search terms and credentials are excluded.</p><Grid heads={["Time (IST)","Actor ID","Result","Action"]} rows={rows.map(r=>[adminDate(r.created_at),String(r.actor_id || "Anonymous"),String(r.outcome),String(r.action)])}/>
+ <nav aria-label="Access log pages" className="mt-4 flex items-center justify-between border-t border-border pt-4"><span className="text-sm text-muted-foreground">Page {page}</span><div className="flex gap-2">{page>1?<Link className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted" href={`/admin/access-logs?page=${page-1}`}>Previous</Link>:<span className="rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground opacity-50">Previous</span>}{hasNext?<Link className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted" href={`/admin/access-logs?page=${page+1}`}>Next</Link>:<span className="rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground opacity-50">Next</span>}</div></nav></section>
 </>;
 }
