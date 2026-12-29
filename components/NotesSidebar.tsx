@@ -137,14 +137,12 @@ export default function NotesSidebar({ chatId, isOpen, onClose, refreshKey }: Pr
       {/* Notes List */}
       <div ref={listRef} className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-20 gap-3">
-            <div className="relative flex h-8 w-8">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary/30 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-8 w-8 bg-primary/20 flex items-center justify-center border border-primary/40">
-                <span className="w-2.5 h-2.5 bg-primary rounded-full animate-pulse" />
-              </span>
-            </div>
-            <p className="text-xs font-semibold text-muted-foreground">Loading your notes...</p>
+          <div role="status" aria-label="Loading notes" aria-busy="true" className="skeleton-group space-y-3">
+            {[0, 1, 2].map((item) => <div key={item} className="rounded-xl border border-border bg-card p-4 shadow-sm">
+              <div className="mb-3 flex items-center justify-between"><div className="h-2.5 w-20 animate-pulse rounded-full bg-primary/20"/><div className="h-6 w-6 animate-pulse rounded-md bg-muted/60"/></div>
+              <div className="space-y-2.5"><div className="h-3 w-full animate-pulse rounded-full bg-foreground/10"/><div className="h-3 w-[88%] animate-pulse rounded-full bg-muted/80"/><div className="h-3 w-3/5 animate-pulse rounded-full bg-muted/60"/></div>
+              <div className="mt-4 flex items-center gap-2 border-t border-border pt-3"><div className="h-5 w-16 animate-pulse rounded-full bg-secondary"/><div className="h-2.5 w-20 animate-pulse rounded-full bg-muted/60"/></div>
+            </div>)}
           </div>
         ) : notes.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center gap-4 border border-dashed border-border rounded-2xl bg-muted/20">

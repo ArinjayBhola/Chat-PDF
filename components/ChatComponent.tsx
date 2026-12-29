@@ -314,15 +314,11 @@ export default function ChatComponent({
                 </div>
                 <div className="flex min-w-0 w-full flex-col gap-1">
                   <span className="text-xs font-bold tracking-wide text-primary">AI</span>
-                  <div role="status" aria-label="AI is responding" aria-busy="true" className="mt-2 w-full max-w-3xl space-y-3 py-1">
-                    <div className="space-y-2.5">
-                      <div className="h-3 w-full animate-pulse rounded-md bg-muted/80" />
-                      <div className="h-3 w-[92%] animate-pulse rounded-md bg-muted/70" />
-                      <div className="h-3 w-[68%] animate-pulse rounded-md bg-muted/60" />
-                    </div>
-                    <div className="space-y-2.5 pt-1">
-                      <div className="h-3 w-[86%] animate-pulse rounded-md bg-muted/70" />
-                      <div className="h-3 w-[54%] animate-pulse rounded-md bg-muted/50" />
+                  <div role="status" aria-label="AI is responding" aria-busy="true" className="skeleton-group mt-2 w-full max-w-3xl rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+                    <div className="mb-4 flex items-center gap-2"><span className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary/10"><span className="h-2 w-2 animate-pulse rounded-full bg-primary/60" /></span><div className="h-2.5 w-24 animate-pulse rounded-full bg-primary/20" /></div>
+                    <div className="space-y-3">
+                      <div className="space-y-2"><div className="h-3 w-full animate-pulse rounded-full bg-muted" /><div className="h-3 w-[92%] animate-pulse rounded-full bg-muted/80" /><div className="h-3 w-[68%] animate-pulse rounded-full bg-muted/60" /></div>
+                      <div className="rounded-xl border border-border/80 bg-secondary/30 p-3"><div className="mb-2.5 h-2.5 w-20 animate-pulse rounded-full bg-foreground/10" /><div className="space-y-2"><div className="h-2.5 w-[86%] animate-pulse rounded-full bg-muted/80" /><div className="h-2.5 w-[54%] animate-pulse rounded-full bg-muted/60" /></div></div>
                     </div>
                   </div>
                 </div>

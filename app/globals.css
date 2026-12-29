@@ -129,6 +129,47 @@
 html, body { min-height: 100%; }
 body { letter-spacing: -0.012em; }
 
+@keyframes skeleton-breathe {
+  0%, 100% { opacity: 0.68; }
+  50% { opacity: 1; }
+}
+
+@keyframes skeleton-glide {
+  0%, 18% { transform: translateX(-140%); }
+  78%, 100% { transform: translateX(420%); }
+}
+
+@keyframes skeleton-enter {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* A restrained solid highlight gives loading shapes motion without gradient fills. */
+.skeleton-group [class~="animate-pulse"] {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  animation: skeleton-breathe 2.2s ease-in-out infinite;
+}
+.skeleton-group { animation: skeleton-enter 220ms ease-out both; }
+.skeleton-group [class~="animate-pulse"]::after {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 30%;
+  border-radius: inherit;
+  background-color: color-mix(in srgb, var(--foreground) 8%, transparent);
+  content: "";
+  pointer-events: none;
+  transform: translateX(-140%);
+  animation: skeleton-glide 2.2s ease-in-out infinite;
+}
+.skeleton-group > :nth-child(4n + 2) [class~="animate-pulse"],
+.skeleton-group > :nth-child(4n + 2) [class~="animate-pulse"]::after { animation-delay: 140ms; }
+.skeleton-group > :nth-child(4n + 3) [class~="animate-pulse"],
+.skeleton-group > :nth-child(4n + 3) [class~="animate-pulse"]::after { animation-delay: 280ms; }
+.skeleton-group > :nth-child(4n + 4) [class~="animate-pulse"],
+.skeleton-group > :nth-child(4n + 4) [class~="animate-pulse"]::after { animation-delay: 420ms; }
+
 /* Shared surfaces: opaque fallback first, then a restrained glass layer. */
 .glass-surface {
   background-color: var(--card);

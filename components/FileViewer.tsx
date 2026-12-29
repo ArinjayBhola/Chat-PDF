@@ -8,11 +8,11 @@ import Image from "next/image";
 const NativePDFViewer = dynamic(() => import("./NativePDFViewer"), {
   ssr: false,
   loading: () => (
-    <div className="flex flex-col items-center justify-center p-20 gap-4 h-full w-full bg-background/50 animate-pulse">
-      <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center border border-primary/20 mb-2">
-        <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+    <div role="status" aria-label="Preparing document viewer" aria-busy="true" className="skeleton-group flex h-full w-full items-center justify-center bg-muted/20 p-5 sm:p-8">
+      <div className="w-full max-w-2xl rounded-xl border border-border bg-card p-6 shadow-sm sm:p-10">
+        <div className="mb-8 flex items-center justify-between border-b border-border pb-4"><div className="flex items-center gap-3"><div className="h-9 w-9 animate-pulse rounded-lg bg-secondary"/><div className="space-y-2"><div className="h-3 w-32 animate-pulse rounded-full bg-foreground/10"/><div className="h-2 w-20 animate-pulse rounded-full bg-muted/70"/></div></div><div className="h-7 w-16 animate-pulse rounded-lg bg-muted/60"/></div>
+        <div className="space-y-4"><div className="h-5 w-3/5 animate-pulse rounded bg-foreground/10"/><div className="h-2.5 w-full animate-pulse rounded-full bg-muted/80"/><div className="h-2.5 w-[92%] animate-pulse rounded-full bg-muted/70"/><div className="h-2.5 w-[78%] animate-pulse rounded-full bg-muted/60"/><div className="h-28 rounded-xl border border-border bg-secondary/30"/><div className="h-2.5 w-full animate-pulse rounded-full bg-muted/70"/><div className="h-2.5 w-4/5 animate-pulse rounded-full bg-muted/60"/></div>
       </div>
-      <p className="text-xs font-bold text-primary tracking-widest uppercase">Loading PDF Viewer...</p>
     </div>
   ),
 });
@@ -149,14 +149,10 @@ function TextFileViewer({ url, fileName }: { url: string; fileName: string }) {
 
   if (content === null) {
     return (
-      <div className="w-full h-full flex flex-col justify-center text-muted-foreground bg-muted/30 p-6">
-        <div className="w-full space-y-4 animate-pulse">
-          <div className="h-4 bg-muted-foreground/15 rounded w-1/4" />
-          <div className="h-2.5 bg-muted-foreground/10 rounded w-full" />
-          <div className="h-2.5 bg-muted-foreground/10 rounded w-full" />
-          <div className="h-2.5 bg-muted-foreground/10 rounded w-5/6" />
-          <div className="h-2.5 bg-muted-foreground/10 rounded w-4/5" />
-          <div className="h-2.5 bg-muted-foreground/10 rounded w-full" />
+      <div role="status" aria-label="Loading document preview" aria-busy="true" className="skeleton-group flex h-full w-full items-start justify-center overflow-auto bg-muted/20 p-4 sm:p-8">
+        <div className="min-h-[70%] w-full max-w-3xl rounded-xl border border-border bg-card p-6 shadow-sm sm:p-10">
+          <div className="mb-8 space-y-2 border-b border-border pb-5"><div className="h-4 w-2/5 animate-pulse rounded bg-foreground/10"/><div className="h-2.5 w-1/4 animate-pulse rounded-full bg-muted/60"/></div>
+          <div className="space-y-3.5"><div className="h-3 w-full animate-pulse rounded-full bg-muted/80"/><div className="h-3 w-[95%] animate-pulse rounded-full bg-muted/70"/><div className="h-3 w-[84%] animate-pulse rounded-full bg-muted/60"/><div className="my-7 h-24 rounded-xl border border-border bg-secondary/30"/><div className="h-3 w-full animate-pulse rounded-full bg-muted/70"/><div className="h-3 w-[90%] animate-pulse rounded-full bg-muted/60"/><div className="h-3 w-[72%] animate-pulse rounded-full bg-muted/50"/></div>
         </div>
       </div>
     );
