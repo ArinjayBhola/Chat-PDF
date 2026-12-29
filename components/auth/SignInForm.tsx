@@ -4,11 +4,10 @@
 import { signIn } from "next-auth/react";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
+import AuthSwitchLink from "@/components/auth/AuthSwitchLink";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FaGoogle, FaEye, FaEyeSlash } from "react-icons/fa";
-import { LuFileText } from "react-icons/lu";
 
 export default function SignInForm() {
   const router = useRouter();
@@ -60,20 +59,8 @@ export default function SignInForm() {
 
   return (
     <div className="w-full max-w-[380px]">
-      {/* Mobile Logo */}
-      <div className="lg:hidden mb-8 flex justify-center">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <LuFileText className="h-5 w-5" />
-          </span>
-          <span className="text-xl font-bold text-foreground tracking-tight select-none">
-            <span className="text-primary">Docs</span>Chat
-          </span>
-        </div>
-      </div>
-
-      <div className="mb-6 text-center lg:text-left">
-        <h2 className="text-2xl font-bold text-foreground mb-1">
+      <div className="mb-7 text-left">
+        <h2 className="mb-1 text-2xl font-semibold tracking-tight text-foreground">
           Welcome back
         </h2>
         <p className="text-muted-foreground text-sm">
@@ -82,7 +69,7 @@ export default function SignInForm() {
       </div>
 
       {resetSuccess && (
-        <div className="p-3 text-sm text-primary bg-primary/10 border border-primary/20 rounded-lg mb-6 shadow-sm">
+        <div className="mb-6 rounded-lg border border-primary/20 bg-primary/10 p-3 text-sm text-primary shadow-sm">
           Password successfully reset. You can now log in.
         </div>
       )}
@@ -93,16 +80,16 @@ export default function SignInForm() {
         onClick={handleGoogleSignIn}
         disabled={isLoading}
         variant="outline"
-        className="w-full h-11 font-semibold mb-6"
+        className="mb-6 h-11 w-full rounded-xl font-semibold"
       >
         <FaGoogle className="mr-2 w-4 h-4 text-muted-foreground" />
         Sign in with Google
       </Button>
 
       {/* DIVIDER */}
-      <div className="flex items-center mb-6">
+      <div className="mb-6 flex items-center">
         <div className="flex-grow border-t border-border"></div>
-        <span className="px-3 text-xs uppercase font-semibold text-muted-foreground">Or email</span>
+        <span className="px-3 text-[11px] uppercase tracking-wider font-semibold text-muted-foreground">Or continue with email</span>
         <div className="flex-grow border-t border-border"></div>
       </div>
 
@@ -110,17 +97,18 @@ export default function SignInForm() {
       <form onSubmit={handleCredentialsSignIn} className="space-y-4">
 
         {error && (
-          <div className="p-3 text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-lg">
+          <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
             {error}
           </div>
         )}
 
         <div>
-          <label className="block text-sm font-medium text-foreground mb-1.5">
+            <label htmlFor="signin-email" className="mb-1.5 block text-sm font-medium text-foreground">
             Email address
           </label>
           <Input
             type="email"
+            id="signin-email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
@@ -132,16 +120,17 @@ export default function SignInForm() {
 
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label className="block text-sm font-medium text-foreground">
+            <label htmlFor="signin-password" className="block text-sm font-medium text-foreground">
               Password
             </label>
-            <Link href="/forgot-password" className="text-sm font-medium text-primary hover:text-primary/80 transition">
+            <AuthSwitchLink href="/forgot-password" className="text-sm font-medium text-primary hover:text-primary/80 transition">
               Forgot password?
-            </Link>
+            </AuthSwitchLink>
           </div>
           <div className="relative">
             <Input
               type={showPassword ? "text" : "password"}
+              id="signin-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -150,9 +139,10 @@ export default function SignInForm() {
             />
             <button
               type="button"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
               onClick={() => setShowPassword((v) => !v)}
               className="absolute inset-y-0 right-3 flex items-center text-muted-foreground hover:text-foreground transition"
-              tabIndex={-1}
             >
               {showPassword ? <FaEyeSlash size={16} /> : <FaEye size={16} />}
             </button>
@@ -162,7 +152,7 @@ export default function SignInForm() {
         <Button
           type="submit"
           disabled={isLoading}
-          className="w-full h-11 mt-2"
+          className="mt-2 h-11 w-full rounded-xl"
         >
           {isLoading ? (
             <div className="flex items-center gap-2">
@@ -180,12 +170,12 @@ export default function SignInForm() {
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
         Don't have an account?{" "}
-        <Link
+        <AuthSwitchLink
           href="/sign-up"
-          className="text-primary hover:text-primary/80 transition font-medium"
+          className="rounded-sm font-semibold text-primary transition hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Sign up
-        </Link>
+        </AuthSwitchLink>
       </p>
 
     </div>
