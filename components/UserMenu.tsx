@@ -60,9 +60,9 @@ export default function UserMenu({ user }: UserMenuProps) {
 
         {isOpen && (
           <div className={cn(
-            "glass-surface absolute right-0 mt-2 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl py-1.5 z-50 overflow-hidden",
+            "app-panel absolute right-0 z-[60] mt-2 w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl py-1.5",
             "animate-in fade-in slide-in-from-top-2 duration-150"
-          )}>
+          )} style={{ backgroundColor: "var(--popover)" }}>
             <div className="flex items-center gap-3 p-3 bg-muted/40 border-b border-border">
               {user.image ? (
                 <Image

@@ -41,15 +41,20 @@ export default async function SettingsPage() {
     <div className="relative isolate min-h-screen bg-background text-foreground animate-in fade-in duration-1000">
       <Navbar isAuth={isAuth} user={session?.user} hideSettingsButton={true} />
 
-      <div className="max-w-6xl mx-auto py-10 px-6 lg:px-8">
-        <div className="mb-6 flex justify-end">
-          <Link href="/library">
+      <div className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+        <header className="mb-6 flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="app-eyebrow">Your workspace</p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Settings</h1>
+            <p className="mt-1.5 max-w-xl text-sm leading-6 text-muted-foreground">Manage your account, interface, appearance, and subscription.</p>
+          </div>
+          <Link href="/library" className="shrink-0">
             <Button variant="outline" className="gap-2">
               <LuLibrary className="h-4 w-4" />
               Open Library
             </Button>
           </Link>
-        </div>
+        </header>
         <SettingsClient
           email={session.user.email}
           isPro={isPro}

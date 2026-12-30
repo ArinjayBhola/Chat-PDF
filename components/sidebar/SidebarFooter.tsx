@@ -8,20 +8,21 @@ type Props = {
 };
 
 const SidebarFooter = memo(({ isPro, chatCount }: Props) => (
-  <div className="mt-4 pt-4 border-t border-sidebar-border flex flex-col gap-4">
-    <div className="px-2">
-      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">
-        {isPro ? "Pro Plan Active" : `${chatCount} / 3 Uploads Used`}
-      </p>
+  <div className="mt-4 border-t border-sidebar-border pt-3">
+    <div className="rounded-xl border border-sidebar-border bg-card/70 p-3">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <p className="app-eyebrow">{isPro ? "Pro plan" : "Free plan"}</p>
+        <span className="text-xs font-medium tabular-nums text-muted-foreground">{isPro ? "Unlimited" : `${chatCount} / 3`}</span>
+      </div>
       {!isPro && (
-        <div className="w-full bg-sidebar-border h-1.5 rounded-md mb-2.5 overflow-hidden">
+        <div className="mb-3 h-1.5 w-full overflow-hidden rounded-full bg-sidebar-border">
           <div
-            className={`h-full rounded-md transition-all duration-500 ${chatCount >= 3 ? "bg-destructive" : "bg-primary"}`}
+            className={`h-full rounded-full transition-all duration-500 ${chatCount >= 3 ? "bg-destructive" : "bg-primary"}`}
             style={{ width: `${Math.min((chatCount / 3) * 100, 100)}%` }}
           />
         </div>
       )}
-      <UpgradeButton isPro={isPro} />
+      {isPro ? <p className="text-xs text-muted-foreground">Your documents are ready when you are.</p> : <UpgradeButton isPro={isPro} />}
     </div>
   </div>
 ));

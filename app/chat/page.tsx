@@ -12,7 +12,7 @@ const ChatPage = () => {
 
   return (
     <div className="flex h-full w-full items-center justify-center overflow-y-auto bg-background px-4 py-10">
-      <div className="glass-surface w-full max-w-2xl animate-in fade-in zoom-in duration-300 rounded-2xl p-6 text-center sm:p-10">
+      <div className="app-panel w-full max-w-2xl animate-in fade-in zoom-in duration-300 rounded-2xl p-6 text-center sm:p-10">
         <div className="mx-auto mb-6 flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-secondary text-foreground">
           <FiMessageCircle className="h-5 w-5" />
         </div>

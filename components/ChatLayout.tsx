@@ -225,19 +225,14 @@ export default function ChatLayout({ chat, isOwner, session, isSharedView = fals
       {/* Desktop Layout */}
       <div className="hidden lg:flex w-full h-full overflow-hidden flex-col">
         {/* Header with actions */}
-        <div className="glass-nav px-4 sm:px-6 py-3 sm:py-4 border-b border-border flex justify-between items-center z-30 shadow-sm transition-all duration-300 font-sans">
-            <div className="flex items-center gap-3 min-w-0">
-                <div className="p-2 bg-primary/10 rounded-lg shrink-0">
-                    <LuFileBox className="w-5 h-5 text-primary" />
+        <div className="glass-nav z-30 flex items-center justify-between gap-4 border-b border-border px-4 py-3 font-sans sm:px-6">
+            <div className="flex min-w-0 items-center gap-3">
+                <div className="grid size-10 shrink-0 place-items-center rounded-xl border border-primary/15 bg-primary/[0.08] text-primary">
+                    <LuFileBox className="size-[18px]" />
                 </div>
-                <div className="flex flex-col min-w-0">
-                    <h2 className="text-[13px] sm:text-[14px] font-bold text-foreground truncate tracking-tight leading-tight">
-                        {chat.fileName}
-                    </h2>
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.4)] animate-pulse" />
-                        <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider truncate">Active Workspace</span>
-                    </div>
+                <div className="min-w-0">
+                    <p className="app-eyebrow">Document chat</p>
+                    <h2 className="mt-0.5 truncate text-sm font-semibold tracking-tight text-foreground sm:text-base" title={chat.fileName}>{chat.fileName}</h2>
                 </div>
             </div>
             {headerActions}

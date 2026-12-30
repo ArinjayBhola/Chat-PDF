@@ -1,10 +1,11 @@
 import { accountStream } from "@/lib/account-stream";
-import { recordModelUsage, recordProviderError, recordProviderRequest, recordProviderRequestTokens } from "@/lib/analytics";
+import { recordGroqRateLimitSnapshot, recordModelUsage, recordProviderError, recordProviderRequest, recordProviderRequestTokens } from "@/lib/analytics";
 import { getContext } from "@/lib/context";
 import { db } from "@/lib/db";
 import { chats, comparisons, comparisonMessages } from "@/lib/db/schema";
 import { google } from "@ai-sdk/google";
 import { groq } from "@ai-sdk/groq";
+import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { streamText, convertToModelMessages, ModelMessage, smoothStream, UIMessage } from "ai";
 import { eq, and } from "drizzle-orm";
 import { NextResponse } from "next/server";
@@ -14,6 +15,16 @@ import { getModelProviderOrder } from "@/lib/model-routing";
 import { PROVIDER_MODELS } from "@/lib/model-routing";
 
 export const runtime = "nodejs";
+
+function getOpenRouterModel(modelName: string) {
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) throw new Error("OPENROUTER_API_KEY is not configured");
+  return createOpenRouter({ apiKey })(modelName);
+}
+
+function providerAnalyticsName(provider: "gemini" | "groq" | "openrouter") {
+  return provider === "gemini" ? "google" : provider;
+}
 
 function makeChatIdsKey(chatIds: string[]): string {
   return [...chatIds].sort().join(",");
@@ -221,16 +232,20 @@ ${contextBlock}`;
       const result = streamText({
         abortSignal: live.signal,
         onAbort: () => { live.dispose(); },
-        model: provider === "gemini" ? google(modelName) : groq(modelName),
-        onError: async ({ error }) => { live.dispose(); await recordProviderError(provider === "gemini" ? "google" : "groq", modelName, "compare", error); },
+        model: provider === "gemini" ? google(modelName) : provider === "groq" ? groq(modelName) : getOpenRouterModel(modelName),
+        onError: async ({ error }) => { live.dispose(); await recordProviderError(providerAnalyticsName(provider), modelName, "compare", error); },
         messages: [prompt, ...coreMessages],
         maxRetries: 0,
         maxOutputTokens: 2000,
         experimental_transform: smoothStream(),
-        async onFinish({ text, usage }) {
+        async onFinish({ text, usage, response }) {
           live.dispose();
+          if (provider === "groq") {
+            const headerMap = response.headers ? Object.fromEntries(Object.entries(response.headers).map(([key, value]) => [key.toLowerCase(), value])) : undefined;
+            await recordGroqRateLimitSnapshot(headerMap);
+          }
           await recordProviderRequestTokens(requestId, usage.inputTokens, usage.outputTokens);
-          await recordModelUsage(session.user.id, modelName, "compare");
+          await recordModelUsage(session.user.id, provider === "openrouter" ? `openrouter/${modelName}` : modelName, "compare");
           if (comparisonId) {
             await db.insert(comparisonMessages).values({
               id: crypto.randomUUID(),
@@ -247,7 +262,7 @@ ${contextBlock}`;
       });
     } catch (error) {
       lastError = error;
-      await recordProviderError(provider === "gemini" ? "google" : "groq", modelName, "compare", error);
+      await recordProviderError(providerAnalyticsName(provider), modelName, "compare", error);
       console.warn(`${provider} failed before the comparison stream started; trying configured fallback`, error);
     }
   }

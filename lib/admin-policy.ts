@@ -1,6 +1,6 @@
 export function hasAdminAccess(user: { id?: string; email?: string | null } | undefined, allowlist: string) {
  const emails = allowlist.split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
- return !!user?.id && !!user.email && emails.includes(user.email.toLowerCase());
+  return !!user?.email && emails.includes(user.email.trim().toLowerCase());
 }
 export function storageThreshold(value: string | undefined, fallback: number) {
  const n = Number(value);

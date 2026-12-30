@@ -24,6 +24,30 @@ export async function recordProviderRequestTokens(id: string | undefined, inputT
  catch { console.error("Provider token analytics write failed"); }
 }
 
+export async function recordGroqRateLimitSnapshot(headers: Record<string, string> | undefined) {
+ if (!headers) return;
+ const pick = (name: string) => {
+  const raw = headers[name];
+  if (!raw) return null;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : null;
+ };
+ const snapshot = {
+  requestLimit: pick("x-ratelimit-limit-requests"),
+  requestsRemaining: pick("x-ratelimit-remaining-requests"),
+  requestReset: headers["x-ratelimit-reset-requests"] || null,
+  tokenLimit: pick("x-ratelimit-limit-tokens"),
+  tokensRemaining: pick("x-ratelimit-remaining-tokens"),
+  tokenReset: headers["x-ratelimit-reset-tokens"] || null,
+ };
+ if (snapshot.requestLimit === null && snapshot.tokenLimit === null) return;
+ try {
+  await db.execute(sql`INSERT INTO app_settings (key, value, updated_at)
+   VALUES ('groq_rate_limit_snapshot', ${JSON.stringify(snapshot)}::jsonb, now())
+   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`);
+ } catch { console.error("Groq rate limit snapshot write failed"); }
+}
+
 export async function recordProviderError(provider: string, model: string, feature: string, error: unknown) {
  try { await db.execute(sql`INSERT INTO provider_errors(id,provider,model,feature,category) VALUES (${crypto.randomUUID()},${provider},${model},${feature},${providerErrorCategory(error)})`); }
  catch { console.error("Provider error analytics write failed"); }

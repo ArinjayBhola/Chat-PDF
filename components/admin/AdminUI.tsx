@@ -4,6 +4,6 @@ export function Table({ heads, rows }: { heads: string[]; rows: React.ReactNode[
 }
 
 export function PageHeading({title,description}: {title:string;description:string}) {
- return <header className="border-b border-border pb-5"><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-primary">Operations</p><h1 className="mt-1.5 text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">{description}</p></header>;
+ return <header className="border-b border-border pb-5"><p className="app-eyebrow text-primary">Operations</p><h1 className="mt-1.5 text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">{description}</p></header>;
 }
-export function Panel({children}: {children:ReactNode}) { return <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">{children}</section>; }
+export function Panel({children}: {children:ReactNode}) { return <section className="app-panel overflow-hidden rounded-2xl">{children}</section>; }

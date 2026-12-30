@@ -124,7 +124,7 @@ export default async function Home({
       <section aria-labelledby="workflow-title" className="mx-auto max-w-7xl px-5 pb-16 sm:px-8 lg:px-12">
         <div className="border-t border-border pt-10 sm:pt-14">
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">A workspace that follows your thinking</p><h2 id="workflow-title" className="mt-2 max-w-2xl text-2xl font-semibold tracking-tight sm:text-3xl">From the first question to the next useful connection.</h2></div>
+            <div><p className="app-eyebrow">A workspace that follows your thinking</p><h2 id="workflow-title" className="mt-2 max-w-2xl text-2xl font-semibold tracking-tight sm:text-3xl">From the first question to the next useful connection.</h2></div>
             <p className="max-w-md text-sm leading-6 text-muted-foreground">Keep your documents, conversations, and comparisons within reach as you work.</p>
           </div>
           <div className="grid gap-3 md:grid-cols-3">

@@ -1,72 +1,295 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
+import { ArrowDown, ArrowUp, RotateCcw, Save } from "lucide-react";
 
-type Provider = "gemini" | "groq";
-type Order = [Provider, Provider];
-type Usage = { requests: number; limit: number; model: string; tokensMinute: number; tokensToday: number; tokensMinuteLimit: number | null; tokensDayLimit: number | null; tokenMetric: "input" | "total" };
+type Provider = "gemini" | "groq" | "openrouter";
+type Order = [Provider, Provider, Provider];
+type Usage = {
+  requests: number;
+  limit: number | null;
+  model: string;
+  tokensMinute: number;
+  tokensToday: number;
+  tokensMinuteLimit: number | null;
+  tokensDayLimit: number | null;
+  tokenMetric: "input" | "total";
+};
 type UsageByProvider = Record<Provider, Usage>;
+type OpenRouterKeyUsage =
+  | { configured: false }
+  | { configured: true; available: false }
+  | {
+      configured: true;
+      available: true;
+      limitUsd: number | null;
+      remainingUsd: number | null;
+      usageTodayUsd: number | null;
+      limitReset: string | null;
+      freeModelRequests: { used: number; limit: number; remaining: number } | null;
+      effectiveBudget: { limitUsd: number | null; remainingUsd: number | null; resetInterval: string | null } | null;
+    };
+type GroqRateLimitSnapshot = {
+  requestLimit: number | null;
+  requestsRemaining: number | null;
+  requestReset: string | null;
+  tokenLimit: number | null;
+  tokensRemaining: number | null;
+  tokenReset: string | null;
+  updatedAt: string;
+} | null;
+
+const defaultOrder: Order = ["gemini", "groq", "openrouter"];
+const providerInfo: Record<Provider, { name: string; shortName: string; description: string }> = {
+  gemini: { name: "Google Gemini", shortName: "Gemini", description: "Google AI models" },
+  groq: { name: "Groq", shortName: "Groq", description: "Fast inference models" },
+  openrouter: { name: "OpenRouter", shortName: "OpenRouter", description: "Llama 3.3 70B · Free" },
+};
 const emptyUsage: UsageByProvider = {
   gemini: { requests: 0, limit: 500, model: "gemini-3.5-flash-lite", tokensMinute: 0, tokensToday: 0, tokensMinuteLimit: null, tokensDayLimit: null, tokenMetric: "input" },
   groq: { requests: 0, limit: 100, model: "openai/gpt-oss-120b", tokensMinute: 0, tokensToday: 0, tokensMinuteLimit: 8000, tokensDayLimit: 200000, tokenMetric: "total" },
+  openrouter: { requests: 0, limit: null, model: "meta-llama/llama-3.3-70b-instruct:free", tokensMinute: 0, tokensToday: 0, tokensMinuteLimit: null, tokensDayLimit: null, tokenMetric: "total" },
 };
-const options: { provider: Provider; order: Order; title: string; detail: string }[] = [
-  { provider: "gemini", order: ["gemini", "groq"], title: "Gemini first", detail: "Gemini 3.5 Flash-Lite, then Groq GPT-OSS 120B." },
-  { provider: "groq", order: ["groq", "gemini"], title: "Groq first", detail: "Groq GPT-OSS 120B, then Gemini 3.5 Flash-Lite." },
-];
+
+function sameOrder(left: Order, right: Order) {
+  return left.every((provider, index) => provider === right[index]);
+}
 
 export default function ModelRoutingControl() {
-  const [order, setOrder] = useState<Order>(["gemini", "groq"]);
+  const [order, setOrder] = useState<Order>(defaultOrder);
+  const [savedOrder, setSavedOrder] = useState<Order>(defaultOrder);
   const [usage, setUsage] = useState<UsageByProvider>(emptyUsage);
+  const [openrouterKeyUsage, setOpenrouterKeyUsage] = useState<OpenRouterKeyUsage>({ configured: false });
+  const [groqRateLimitSnapshot, setGroqRateLimitSnapshot] = useState<GroqRateLimitSnapshot>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const dirty = !sameOrder(order, savedOrder);
 
   useEffect(() => {
     fetch("/api/admin/model-routing", { cache: "no-store" }).then(async (response) => {
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Could not load model priority.");
-      setOrder(data.order);
+      if (!response.ok) throw new Error(data.error || "Could not load provider routing.");
+      const nextOrder = data.order as Order;
+      setOrder(nextOrder);
+      setSavedOrder(nextOrder);
       setUsage(data.usage);
-    }).catch(() => setMessage("Could not load the current setting.")).finally(() => setLoading(false));
+      setOpenrouterKeyUsage(data.openrouterKeyUsage);
+      setGroqRateLimitSnapshot(data.groqRateLimitSnapshot || null);
+    }).catch((error) => {
+      setMessage(error instanceof Error ? error.message : "Could not load provider routing.");
+    }).finally(() => setLoading(false));
   }, []);
 
-  async function save(next: Order) {
-    const previous = order;
+  function move(providerIndex: number, direction: -1 | 1) {
+    const targetIndex = providerIndex + direction;
+    if (targetIndex < 0 || targetIndex >= order.length) return;
+    const next = [...order] as Order;
+    [next[providerIndex], next[targetIndex]] = [next[targetIndex], next[providerIndex]];
     setOrder(next);
+    setMessage("");
+  }
+
+  async function save() {
     setSaving(true);
     setMessage("");
     try {
-      const response = await fetch("/api/admin/model-routing", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ order: next }) });
+      const response = await fetch("/api/admin/model-routing", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order }),
+      });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Could not save the setting.");
-      setOrder(data.order);
-      setMessage("Model priority saved.");
+      if (!response.ok) throw new Error(data.error || "Could not save provider order.");
+      const nextOrder = data.order as Order;
+      setOrder(nextOrder);
+      setSavedOrder(nextOrder);
+      setMessage("Provider order saved.");
     } catch (error) {
-      setOrder(previous);
-      setMessage(error instanceof Error ? error.message : "Could not save the setting.");
-    } finally { setSaving(false); }
+      setMessage(error instanceof Error ? error.message : "Could not save provider order.");
+    } finally {
+      setSaving(false);
+    }
   }
 
-  return <section className="mb-6 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5" aria-busy={loading || saving}>
-    <div className="mb-4"><h2 className="text-lg font-semibold">Model priority</h2><p className="mt-1 text-sm text-muted-foreground">Choose which provider serves AI requests first. The other provider is tried if the first fails.</p></div>
-    <div className="grid gap-3 sm:grid-cols-2">{options.map((option) => {
-      const selected = order[0] === option.order[0];
-      const providerUsage = usage[option.provider];
-      const requestPercent = Math.min(100, Math.round(providerUsage.requests / providerUsage.limit * 100));
-      const tokenPercent = providerUsage.tokensMinuteLimit ? Math.min(100, Math.round(providerUsage.tokensMinute / providerUsage.tokensMinuteLimit * 100)) : 0;
-      return <button key={option.title} type="button" disabled={loading || saving} aria-pressed={selected} onClick={() => { if (!selected) void save(option.order); }} className={`rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${selected ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"}`}>
-        <span className="flex items-center justify-between gap-3"><span className="font-semibold">{option.title}</span><span aria-hidden="true" className={`grid size-5 place-items-center rounded-full border ${selected ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40"}`}>{selected ? "\u2713" : ""}</span></span>
-        <span className="mt-2 block text-sm text-muted-foreground">{option.detail}</span>
-        <span className="mt-4 block text-xs text-muted-foreground">{providerUsage.model}</span>
-        <span className="mt-2 flex items-center justify-between gap-3 text-sm"><span className="font-medium text-foreground">{providerUsage.requests.toLocaleString()} / {providerUsage.limit.toLocaleString()} requests today</span><span className="tabular-nums text-muted-foreground">{requestPercent}%</span></span>
-        <span role="progressbar" aria-label={`${option.title} daily request reference usage`} aria-valuemin={0} aria-valuemax={providerUsage.limit} aria-valuenow={Math.min(providerUsage.requests, providerUsage.limit)} className="mt-2 block h-2 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${requestPercent}%` }} /></span>
-        <span className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm"><span className="font-medium text-foreground">{providerUsage.tokensMinute.toLocaleString()} {providerUsage.tokenMetric === "input" ? "input tokens" : "tokens"} in last minute{providerUsage.tokensMinuteLimit ? ` / ${providerUsage.tokensMinuteLimit.toLocaleString()} reference` : ""}</span>{providerUsage.tokensMinuteLimit !== null && <span className="tabular-nums text-muted-foreground">{tokenPercent}%</span>}</span>
-        {providerUsage.tokensMinuteLimit !== null && <span role="progressbar" aria-label={`${option.title} per-minute token reference usage`} aria-valuemin={0} aria-valuemax={providerUsage.tokensMinuteLimit} aria-valuenow={Math.min(providerUsage.tokensMinute, providerUsage.tokensMinuteLimit)} className="mt-2 block h-2 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${tokenPercent}%` }} /></span>}
-        {providerUsage.tokensDayLimit !== null && <span className="mt-2 block text-xs text-muted-foreground">{providerUsage.tokensToday.toLocaleString()} / {providerUsage.tokensDayLimit.toLocaleString()} tokens today (reference)</span>}
-      </button>;
-    })}</div>
-    <p className="mt-3 min-h-5 text-sm text-muted-foreground" role="status">{saving ? "Saving..." : message}</p>
-    <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Request totals count DocChat attempts since database midnight. Token totals come from successful DocChat responses; the minute meter covers the last 60 seconds. Groq’s 8K TPM / 200K TPD are published free-tier references. Gemini confirms input TPM limits but does not publish one fixed free-tier cap for every project, so its meter shows observed usage without inventing a percentage. Project limits can differ, and other apps sharing the projects are not included. <a className="underline underline-offset-2" href="https://aistudio.google.com/rate-limit" target="_blank" rel="noreferrer">Check Gemini’s active limit</a> · <a className="underline underline-offset-2" href="https://console.groq.com/docs/rate-limits" target="_blank" rel="noreferrer">Groq rate limits</a>.</p>
-  </section>;
+  return (
+    <section className="mb-6 overflow-hidden rounded-2xl border border-border bg-card shadow-sm" aria-busy={loading || saving}>
+      <div className="border-b border-border bg-gradient-to-br from-primary/[0.07] via-transparent to-transparent p-4 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-primary">AI configuration</p>
+            <h2 className="mt-1 text-xl font-semibold tracking-tight">Provider routing</h2>
+            <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted-foreground">
+              Set the order providers handle AI requests. If one fails before streaming starts, the next provider is tried.
+            </p>
+          </div>
+          <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium ${dirty ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300" : "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"}`}>
+            <span className={`size-1.5 rounded-full ${dirty ? "bg-amber-500" : "bg-emerald-500"}`} />
+            {loading ? "Loading" : dirty ? "Unsaved changes" : "Active"}
+          </span>
+        </div>
+      </div>
+
+      <div className="p-4 sm:p-6">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold">Fallback order</h3>
+            <p className="mt-0.5 text-xs text-muted-foreground">Move a provider up or down, then save your changes.</p>
+          </div>
+          <span className="text-xs text-muted-foreground">Requests today use database midnight.</span>
+        </div>
+
+        <div className="space-y-2.5">
+          {order.map((provider, index) => {
+            const info = providerInfo[provider];
+            const metrics = usage[provider];
+            const requestPercent = metrics.limit ? Math.min(100, Math.round((metrics.requests / metrics.limit) * 100)) : null;
+            const tokenPercent = metrics.tokensMinuteLimit ? Math.min(100, Math.round((metrics.tokensMinute / metrics.tokensMinuteLimit) * 100)) : null;
+            const position = index === 0 ? "Primary" : `Fallback ${index}`;
+
+            return (
+              <article key={provider} className={`rounded-xl border p-3.5 transition-colors sm:p-4 ${index === 0 ? "border-primary/40 bg-primary/[0.035]" : "border-border bg-background/50"}`}>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <span className={`grid size-9 shrink-0 place-items-center rounded-xl text-sm font-semibold ${index === 0 ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+                      {index + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h4 className="font-semibold">{info.name}</h4>
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${index === 0 ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{position}</span>
+                      </div>
+                      <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground" title={metrics.model}>{metrics.model}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1 self-end sm:self-auto">
+                    <button type="button" onClick={() => move(index, -1)} disabled={loading || saving || index === 0} aria-label={`Move ${info.shortName} up`} title="Move up" className="grid size-9 place-items-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-35">
+                      <ArrowUp className="size-4" />
+                    </button>
+                    <button type="button" onClick={() => move(index, 1)} disabled={loading || saving || index === order.length - 1} aria-label={`Move ${info.shortName} down`} title="Move down" className="grid size-9 place-items-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-35">
+                      <ArrowDown className="size-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-3 grid gap-2 border-t border-border/70 pt-3 sm:grid-cols-3">
+                  <div className="rounded-lg bg-muted/45 px-3 py-2.5">
+                    <div className="flex items-center justify-between gap-3 text-xs">
+                      <span className="text-muted-foreground">Requests today{metrics.limit === null ? " · no fixed cap" : ""}</span>
+                      <span className="font-medium tabular-nums text-foreground">
+                        {metrics.requests.toLocaleString()}{metrics.limit === null ? "" : ` / ${metrics.limit.toLocaleString()}`}
+                      </span>
+                    </div>
+                    {requestPercent !== null && <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary/75 transition-[width]" style={{ width: `${requestPercent}%` }} /></div>}
+                    {requestPercent === null && <p className="mt-1 text-[10px] text-muted-foreground">Free-model quota is shown below; this count is usage from this project only.</p>}
+                  </div>
+                  <div className="rounded-lg bg-muted/45 px-3 py-2.5">
+                    <div className="flex items-center justify-between gap-3 text-xs">
+                      <span className="text-muted-foreground">Total tokens today</span>
+                      <span className="font-medium tabular-nums text-foreground">{metrics.tokensToday.toLocaleString()}</span>
+                    </div>
+                    {metrics.tokensDayLimit !== null && <div className="mt-1 text-[10px] text-muted-foreground">Reference: {metrics.tokensDayLimit.toLocaleString()} tokens</div>}
+                  </div>
+                  <div className="rounded-lg bg-muted/45 px-3 py-2.5">
+                    <div className="flex items-center justify-between gap-3 text-xs">
+                      <span className="text-muted-foreground">{metrics.tokenMetric === "input" ? "Input tokens" : "Total tokens"} · last minute</span>
+                      <span className="font-medium tabular-nums text-foreground">
+                        {metrics.tokensMinute.toLocaleString()}{metrics.tokensMinuteLimit === null ? "" : ` / ${metrics.tokensMinuteLimit.toLocaleString()}`}
+                      </span>
+                    </div>
+                    {tokenPercent !== null && <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary/75 transition-[width]" style={{ width: `${tokenPercent}%` }} /></div>}
+                  </div>
+                </div>
+                {provider === "openrouter" && <OpenRouterBudget usage={openrouterKeyUsage} />}
+                {provider === "groq" && <GroqQuota snapshot={groqRateLimitSnapshot} />}
+                {provider === "gemini" && <GeminiQuota />}
+              </article>
+            );
+          })}
+        </div>
+
+        <div className="mt-4 flex flex-col-reverse gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="min-h-5 text-sm text-muted-foreground" role="status" aria-live="polite">{saving ? "Saving provider order…" : message}</p>
+          <div className="flex items-center justify-end gap-2">
+            <button type="button" onClick={() => { setOrder(savedOrder); setMessage(""); }} disabled={loading || saving || !dirty} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-45">
+              <RotateCcw className="size-3.5" /> Reset
+            </button>
+            <button type="button" onClick={() => void save()} disabled={loading || saving || !dirty} className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3.5 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45">
+              {saving ? <span className="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" /> : <Save className="size-3.5" />}
+              {saving ? "Saving" : "Save order"}
+            </button>
+          </div>
+        </div>
+        <p className="mt-3 text-xs leading-5 text-muted-foreground">Project request and token totals include successful user chat and comparison traffic plus provider attempts. OpenRouter free-model request limits and key spend are shared across every app using the same API key.</p>
+      </div>
+    </section>
+  );
+}
+
+function GroqQuota({ snapshot }: { snapshot: GroqRateLimitSnapshot }) {
+  const number = (value: number | null) => value === null ? "Not reported" : value.toLocaleString();
+  return <div className="mt-2 rounded-lg border border-border bg-background/70 px-3 py-3">
+    <div className="flex flex-wrap items-start justify-between gap-2">
+      <div>
+        <p className="text-xs font-semibold">Groq organization limits</p>
+        <p className="mt-0.5 text-[10px] text-muted-foreground">Shared across keys in your Groq organization · values from the latest successful Groq response</p>
+      </div>
+      <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-medium text-muted-foreground">{snapshot ? `Updated ${new Date(snapshot.updatedAt).toLocaleTimeString()}` : "Waiting for first response"}</span>
+    </div>
+    <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+      <div className="rounded-md bg-muted/50 px-2.5 py-2"><span className="block text-[10px] text-muted-foreground">Requests remaining today</span><span className="mt-0.5 block font-semibold tabular-nums">{number(snapshot?.requestsRemaining ?? null)}{snapshot?.requestLimit === null || snapshot?.requestLimit === undefined ? "" : ` / ${snapshot.requestLimit.toLocaleString()}`}</span><span className="mt-0.5 block text-[10px] text-muted-foreground">Reset: {snapshot?.requestReset || "Not reported"}</span></div>
+      <div className="rounded-md bg-muted/50 px-2.5 py-2"><span className="block text-[10px] text-muted-foreground">Tokens remaining this minute</span><span className="mt-0.5 block font-semibold tabular-nums">{number(snapshot?.tokensRemaining ?? null)}{snapshot?.tokenLimit === null || snapshot?.tokenLimit === undefined ? "" : ` / ${snapshot.tokenLimit.toLocaleString()}`}</span><span className="mt-0.5 block text-[10px] text-muted-foreground">Reset: {snapshot?.tokenReset || "Not reported"}</span></div>
+    </div>
+    <p className="mt-2 text-[10px] leading-4 text-muted-foreground">Groq does not include organization spend totals in these response headers. <a className="font-medium text-primary underline-offset-2 hover:underline" href="https://console.groq.com/docs/spend-limits" target="_blank" rel="noreferrer">View Groq spend limits</a></p>
+  </div>;
+}
+
+function GeminiQuota() {
+  return <div className="mt-2 rounded-lg border border-border bg-background/70 px-3 py-3">
+    <div className="flex flex-wrap items-start justify-between gap-2">
+      <div>
+        <p className="text-xs font-semibold">Gemini project quota & usage</p>
+        <p className="mt-0.5 text-[10px] text-muted-foreground">Active limits vary by project, model, and tier</p>
+      </div>
+      <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-medium text-muted-foreground">Provider dashboard</span>
+    </div>
+    <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+      <div className="rounded-md bg-muted/50 px-2.5 py-2"><span className="block text-[10px] text-muted-foreground">Account-wide usage</span><span className="mt-0.5 block font-semibold">Not available through the Gemini API</span></div>
+      <div className="rounded-md bg-muted/50 px-2.5 py-2"><span className="block text-[10px] text-muted-foreground">Current quota</span><span className="mt-0.5 block font-semibold">Check active project limits</span></div>
+    </div>
+    <p className="mt-2 text-[10px] leading-4 text-muted-foreground">Project requests and tokens used by this app are shown above. Google provides active quota and account usage in AI Studio. <a className="font-medium text-primary underline-offset-2 hover:underline" href="https://aistudio.google.com/usage?timeRange=last-28-days&tab=rate-limit" target="_blank" rel="noreferrer">Open Gemini usage & limits</a></p>
+  </div>;
+}
+
+function OpenRouterBudget({ usage }: { usage: OpenRouterKeyUsage }) {
+  if (!usage.configured) {
+    return <div className="mt-2 rounded-lg border border-dashed border-border px-3 py-2.5 text-xs text-muted-foreground">Set OPENROUTER_API_KEY to load the live key budget.</div>;
+  }
+  if (!usage.available) {
+    return <div className="mt-2 rounded-lg border border-border bg-muted/35 px-3 py-2.5 text-xs text-muted-foreground">OpenRouter key budget is temporarily unavailable.</div>;
+  }
+
+  const budgetLimit = usage.effectiveBudget?.limitUsd ?? usage.limitUsd;
+  const budgetRemaining = usage.effectiveBudget?.remainingUsd ?? usage.remainingUsd;
+  const resetWindow = usage.effectiveBudget?.resetInterval ?? usage.limitReset;
+  const money = (value: number | null) => value === null ? "Not set" : `$${value.toFixed(2)}`;
+
+  return <div className="mt-2 rounded-lg border border-border bg-background/70 px-3 py-3">
+    <div className="flex flex-wrap items-start justify-between gap-2">
+      <div>
+        <p className="text-xs font-semibold">OpenRouter free tier & key budget</p>
+        <p className="mt-0.5 text-[10px] text-muted-foreground">Account-wide limits shared across apps using this API key</p>
+      </div>
+      <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-medium text-muted-foreground">{resetWindow ? `${resetWindow} reset` : "No reset window"}</span>
+    </div>
+    <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+      <div className="rounded-md bg-muted/50 px-2.5 py-2"><span className="block text-[10px] text-muted-foreground">Spend today</span><span className="mt-0.5 block font-semibold tabular-nums">{money(usage.usageTodayUsd)}</span></div>
+      <div className="rounded-md bg-muted/50 px-2.5 py-2"><span className="block text-[10px] text-muted-foreground">Budget remaining</span><span className="mt-0.5 block font-semibold tabular-nums">{budgetRemaining === null ? "No key cap" : `${money(budgetRemaining)}${budgetLimit === null ? "" : ` / ${money(budgetLimit)}`}`}</span></div>
+    </div>
+    <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+      <div className="rounded-md bg-muted/50 px-2.5 py-2"><span className="block text-[10px] text-muted-foreground">Free-model requests today (UTC)</span><span className="mt-0.5 block font-semibold tabular-nums">{usage.freeModelRequests ? `${usage.freeModelRequests.used.toLocaleString()} / ${usage.freeModelRequests.limit.toLocaleString()}` : "Not reported"}</span></div>
+      <div className="rounded-md bg-muted/50 px-2.5 py-2"><span className="block text-[10px] text-muted-foreground">Free-model requests remaining</span><span className="mt-0.5 block font-semibold tabular-nums">{usage.freeModelRequests ? usage.freeModelRequests.remaining.toLocaleString() : "Not reported"} <span className="font-normal text-muted-foreground">· 20/min public cap</span></span></div>
+    </div>
+  </div>;
 }

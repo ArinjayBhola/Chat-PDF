@@ -60,7 +60,7 @@ export default function LibraryClient() {
   return <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
     <Button variant="ghost" onClick={() => router.back()} className="mb-8 min-h-10 gap-2 px-2"><LuArrowLeft /> Back</Button>
     <div className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-      <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Your workspace</p><h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Document library</h1><p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">Return to a document conversation or bring a new file into your workspace.</p></div>
+      <div><p className="app-eyebrow">Your workspace</p><h1 className="mt-1.5 text-3xl font-semibold tracking-tight sm:text-4xl">Document library</h1><p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">Return to a document conversation or bring a new file into your workspace.</p></div>
       <Link href="/" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90"><LuFileText className="h-4 w-4"/> Upload a document</Link>
     </div>
     {loading ? <div role="status" aria-label="Loading documents" aria-busy="true" className="skeleton-group space-y-7">

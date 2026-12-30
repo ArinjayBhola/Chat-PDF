@@ -86,8 +86,8 @@
   --sidebar-accent-foreground: #203b68;
   --sidebar-border: #d6e0ef;
   --sidebar-ring: #6b8fcc;
-  --glass-opacity: 0.82;
-  --glass-blur: 18px;
+  --glass-opacity: 0.95;
+  --glass-blur: 16px;
 }
 
 .dark {
@@ -206,8 +206,8 @@ body { letter-spacing: -0.012em; }
 /* Shared surfaces: opaque fallback first, then a restrained glass layer. */
 .glass-surface {
   background-color: var(--card);
-  border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
-  box-shadow: 0 12px 36px rgb(0 0 0 / 0.06);
+  border: 1px solid color-mix(in srgb, var(--border) 94%, transparent);
+  box-shadow: var(--shadow-sm);
 }
 @supports (backdrop-filter: blur(1px)) {
   .glass-surface { backdrop-filter: blur(var(--glass-blur)) saturate(1.15); }
@@ -220,13 +220,26 @@ body { letter-spacing: -0.012em; }
   background-color: var(--sidebar);
   border-color: color-mix(in srgb, var(--sidebar-border) 86%, transparent);
 }
+.app-panel {
+  border: 1px solid color-mix(in srgb, var(--border) 94%, transparent);
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+}
+.app-eyebrow {
+  color: var(--muted-foreground);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  line-height: 1rem;
+  text-transform: uppercase;
+}
 @supports (backdrop-filter: blur(1px)) {
   .glass-nav { backdrop-filter: blur(var(--glass-blur)); }
   .glass-sidebar { backdrop-filter: blur(var(--glass-blur)); }
 }
 @supports (color: color-mix(in srgb, white, black)) {
   .glass-surface { background-color: color-mix(in srgb, var(--card) calc(var(--glass-opacity) * 100%), transparent); }
-  .glass-nav { background-color: color-mix(in srgb, var(--background) 88%, transparent); }
+  .glass-nav { background-color: color-mix(in srgb, var(--background) 94%, transparent); }
   .glass-sidebar { background-color: color-mix(in srgb, var(--sidebar) calc(var(--glass-opacity) * 100%), transparent); }
 }
 

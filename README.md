@@ -114,6 +114,11 @@ RAZORPAY_KEY_SECRET=your_razorpay_key_secret
 # Google AI
 GOOGLE_GENERATIVE_AI_API_KEY=your_google_ai_api_key
 
+# OpenRouter (AI chat/comparison fallback; model is optional)
+OPENROUTER_API_KEY=your_openrouter_api_key
+OPENROUTER_MODEL=meta-llama/llama-3.3-70b-instruct:free
+# OPENROUTER_MODEL must end in :free; paid model IDs are ignored.
+
 # Exa AI (Web Search)
 EXA_API_KEY=your_exa_api_key
 ```

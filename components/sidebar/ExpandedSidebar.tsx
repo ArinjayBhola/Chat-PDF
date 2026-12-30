@@ -99,7 +99,7 @@ const ExpandedSidebar = memo(({ className, onToggle, chats, chatId, isPro, onDel
   return (
     <div
       className={cn(
-        "w-[280px] h-screen p-4 bg-sidebar flex flex-col border-r border-sidebar-border",
+        "h-screen w-[280px] border-r border-sidebar-border bg-sidebar p-3.5 flex flex-col",
         "transition-all duration-300 ease-in-out",
         className,
       )}>
@@ -110,7 +110,7 @@ const ExpandedSidebar = memo(({ className, onToggle, chats, chatId, isPro, onDel
         chatCount={chats.length}>
         {({ isUploading }) => (
           <Button
-            className="w-full h-10 justify-start px-4"
+            className="h-11 w-full justify-start rounded-xl px-3.5"
             disabled={isUploading}>
             {isUploading ? (
               <RiLoader2Fill className="mr-2 w-4 h-4 animate-spin" />
@@ -125,7 +125,7 @@ const ExpandedSidebar = memo(({ className, onToggle, chats, chatId, isPro, onDel
       {chats.length >= 2 && (
         <Button
           variant="outline"
-          className="w-full mt-2 h-10 rounded-lg justify-start px-4 border-dashed border-border hover:border-primary/50 hover:text-primary transition-all duration-200"
+          className="mt-2 h-10 w-full justify-start rounded-xl border-border bg-sidebar px-3.5 text-muted-foreground shadow-none hover:border-primary/30 hover:bg-sidebar-accent hover:text-foreground"
           onClick={() => setIsCompareOpen(true)}
         >
           <LuGitCompareArrows className="mr-2 w-4 h-4" />
@@ -139,12 +139,12 @@ const ExpandedSidebar = memo(({ className, onToggle, chats, chatId, isPro, onDel
         chats={chats}
       />
 
-      <div className="flex-1 overflow-y-auto mt-6 flex flex-col gap-2 pr-2 custom-scrollbar">
-        <div className="flex items-center justify-between px-2 mb-2">
-          <p className="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-wider">Your Chats</p>
+      <div className="mt-5 flex flex-1 flex-col gap-2 overflow-y-auto pr-1 custom-scrollbar">
+        <div className="mb-1 flex items-center justify-between px-2">
+          <p className="app-eyebrow">Your chats</p>
           <button
             onClick={() => setIsCreateFolderOpen(true)}
-            className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-primary transition-colors cursor-pointer"
+            className="grid size-8 place-items-center rounded-lg border border-transparent text-muted-foreground transition-colors hover:border-sidebar-border hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             title="New folder"
           >
             <LuFolderPlus className="w-3.5 h-3.5" />
@@ -170,12 +170,12 @@ const ExpandedSidebar = memo(({ className, onToggle, chats, chatId, isPro, onDel
 
         {/* Comparisons Section */}
         {comparisons && comparisons.length > 0 && (
-          <div className="mt-4">
+          <div className="mt-4 border-t border-sidebar-border pt-4">
             <button
               onClick={() => setComparisonsExpanded(!comparisonsExpanded)}
-              className="flex items-center justify-between w-full px-2 mb-2 group cursor-pointer"
+              className="mb-2 flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left group cursor-pointer hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <p className="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-wider">Comparisons</p>
+              <p className="app-eyebrow">Comparisons</p>
               <LuChevronDown className={cn(
                 "w-3.5 h-3.5 text-muted-foreground transition-transform duration-200",
                 !comparisonsExpanded && "-rotate-90"

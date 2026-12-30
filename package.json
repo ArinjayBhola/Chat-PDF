@@ -19,6 +19,7 @@
     "@langchain/community": "^0.3.57",
     "@langchain/core": "^0.3.78",
     "@neondatabase/serverless": "^1.0.1",
+    "@openrouter/ai-sdk-provider": "^2.9.1",
     "@pinecone-database/doc-splitter": "^0.0.1",
     "@pinecone-database/pinecone": "^6.1.2",
     "@radix-ui/react-dialog": "^1.1.15",

@@ -1,20 +1,26 @@
 import { db } from "@/lib/db";
 import { sql } from "drizzle-orm";
 
-export type ModelProvider = "gemini" | "groq";
-export type ModelProviderOrder = [ModelProvider, ModelProvider];
+export type ModelProvider = "gemini" | "groq" | "openrouter";
+export type ModelProviderOrder = [ModelProvider, ModelProvider, ModelProvider];
 
-export const DEFAULT_MODEL_PROVIDER_ORDER: ModelProviderOrder = ["gemini", "groq"];
-export const PROVIDER_MODELS: Record<ModelProvider, { modelId: string; label: string; freeRpdReference: number; freeTpmReference?: number; freeTpdReference?: number; tokenMetric: "input" | "total" }> = {
+export const DEFAULT_MODEL_PROVIDER_ORDER: ModelProviderOrder = ["gemini", "groq", "openrouter"];
+const DEFAULT_OPENROUTER_FREE_MODEL = "meta-llama/llama-3.3-70b-instruct:free";
+const configuredOpenRouterModel = process.env.OPENROUTER_MODEL?.trim();
+const openRouterModelId = configuredOpenRouterModel?.endsWith(":free")
+  ? configuredOpenRouterModel
+  : DEFAULT_OPENROUTER_FREE_MODEL;
+export const PROVIDER_MODELS: Record<ModelProvider, { modelId: string; label: string; freeRpdReference?: number; freeTpmReference?: number; freeTpdReference?: number; tokenMetric: "input" | "total" }> = {
   gemini: { modelId: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite", freeRpdReference: 500, tokenMetric: "input" },
   groq: { modelId: "openai/gpt-oss-120b", label: "GPT-OSS 120B", freeRpdReference: 100, freeTpmReference: 8_000, freeTpdReference: 200_000, tokenMetric: "total" },
+  openrouter: { modelId: openRouterModelId, label: "OpenRouter (free model)", tokenMetric: "total" },
 };
 const SETTING_KEY = "ai_provider_order";
 
 export function isModelProviderOrder(value: unknown): value is ModelProviderOrder {
-  return Array.isArray(value) && value.length === 2 &&
-    value.every((provider) => provider === "gemini" || provider === "groq") &&
-    value[0] !== value[1];
+  return Array.isArray(value) && value.length === 3 &&
+    value.every((provider) => provider === "gemini" || provider === "groq" || provider === "openrouter") &&
+    new Set(value).size === 3;
 }
 
 export async function getModelProviderOrder(): Promise<ModelProviderOrder> {

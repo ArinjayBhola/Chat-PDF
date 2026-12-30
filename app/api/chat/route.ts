@@ -1,10 +1,11 @@
 import { accountStream } from "@/lib/account-stream";
-import { recordModelUsage, recordProviderError, recordProviderRequest, recordProviderRequestTokens } from "@/lib/analytics";
+import { recordGroqRateLimitSnapshot, recordModelUsage, recordProviderError, recordProviderRequest, recordProviderRequestTokens } from "@/lib/analytics";
 import { getContext } from "@/lib/context";
 import { db } from "@/lib/db";
 import { chats, messages as _messages } from "@/lib/db/schema";
 import { google } from "@ai-sdk/google";
 import { groq } from "@ai-sdk/groq";
+import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { streamText, generateText, convertToModelMessages, smoothStream, UIMessage } from "ai";
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
@@ -24,6 +25,15 @@ FORMATTING:
 `;
 
 const exa = new Exa(process.env.EXA_API_KEY as string);
+function getOpenRouterModel(modelName: string) {
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) throw new Error("OPENROUTER_API_KEY is not configured");
+  return createOpenRouter({ apiKey })(modelName);
+}
+
+function providerAnalyticsName(provider: "gemini" | "groq" | "openrouter") {
+  return provider === "gemini" ? "google" : provider;
+}
 
 // Cache Gemini availability across requests so we don't pay for a full "ping"
 // round-trip before every message. We only re-probe once the cache goes stale.
@@ -191,24 +201,28 @@ async function handleChatRequest(req: Request) {
       const result = streamText({
         abortSignal: live.signal,
         onAbort: () => { live.dispose(); },
-        model: provider === "gemini" ? google(modelName) : groq(modelName),
+        model: provider === "gemini" ? google(modelName) : provider === "groq" ? groq(modelName) : getOpenRouterModel(modelName),
         onError: async ({ error }) => {
           live.dispose();
-          await recordProviderError(provider === "gemini" ? "google" : "groq", modelName, "chat", error);
+          await recordProviderError(providerAnalyticsName(provider), modelName, "chat", error);
         },
         system: promptContent,
         messages: coreMessages,
         maxRetries: 0,
         maxOutputTokens: 4096,
         experimental_transform: smoothStream(),
-        async onFinish({ text, usage, finishReason }) {
+        async onFinish({ text, usage, finishReason, response }) {
           live.dispose();
+          if (provider === "groq") {
+            const headerMap = response.headers ? Object.fromEntries(Object.entries(response.headers).map(([key, value]) => [key.toLowerCase(), value])) : undefined;
+            await recordGroqRateLimitSnapshot(headerMap);
+          }
           await recordProviderRequestTokens(await requestIdPromise, usage.inputTokens, usage.outputTokens);
           const savedText = finishReason === "length"
             ? `${text}\n\n> This response reached the model’s output limit and may be incomplete. Ask me to continue.`
             : text;
           await saveMessageToDb(chatId, savedText, "system");
-          await recordModelUsage(session!.user.id, modelName, "chat");
+          await recordModelUsage(session!.user.id, provider === "openrouter" ? `openrouter/${modelName}` : modelName, "chat");
         },
       });
       return result.toUIMessageStreamResponse({
@@ -220,7 +234,7 @@ async function handleChatRequest(req: Request) {
     } catch (error) {
       if (live.signal.aborted) { live.dispose(); return new NextResponse(null, { status: 401 }); }
       lastError = error;
-      await recordProviderError(provider === "gemini" ? "google" : "groq", modelName, "chat", error);
+      await recordProviderError(providerAnalyticsName(provider), modelName, "chat", error);
       console.warn(`${provider} failed before the chat stream started; trying next configured provider`, error);
     }
   }

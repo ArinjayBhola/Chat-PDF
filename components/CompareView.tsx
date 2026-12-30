@@ -160,27 +160,21 @@ export default function CompareView({ chatIds, documents, allChats }: Props) {
   return (
     <div className="relative h-full flex flex-col bg-background overflow-hidden">
       {/* Header */}
-      <div className="glass-nav px-4 sm:px-6 py-3 sm:py-4 border-b border-border flex justify-between items-center z-30 shadow-sm">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="p-2 bg-primary/10 rounded-lg shrink-0">
-            <LuGitCompareArrows className="w-5 h-5 text-primary" />
+      <div className="glass-nav z-30 flex items-center justify-between gap-4 border-b border-border px-4 py-3 sm:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="grid size-10 shrink-0 place-items-center rounded-xl border border-primary/15 bg-primary/[0.08] text-primary">
+            <LuGitCompareArrows className="size-[18px]" />
           </div>
-          <div className="flex flex-col min-w-0">
-            <h2 className="text-[13px] sm:text-[14px] font-bold text-foreground truncate tracking-tight leading-tight">
-              Document Comparison
-            </h2>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="w-2 h-2 rounded-full bg-primary shadow-[0_0_8px_var(--primary)] animate-pulse" />
-              <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider truncate">
-                {documents.length} Documents
-              </span>
-            </div>
+          <div className="min-w-0">
+            <p className="app-eyebrow">Workspace</p>
+            <h2 className="mt-0.5 truncate text-sm font-semibold tracking-tight text-foreground sm:text-base">Document comparison</h2>
           </div>
         </div>
+        <span className="shrink-0 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground">{documents.length} selected</span>
       </div>
 
       {/* Document pills */}
-      <div className="px-4 sm:px-6 py-2.5 border-b border-border bg-muted/30 flex items-center gap-2 flex-wrap relative">
+      <div className="relative flex flex-wrap items-center gap-2 border-b border-border bg-card/55 px-4 py-3 sm:px-6">
         {documents.map((doc) => (
           <div
             key={doc.id}

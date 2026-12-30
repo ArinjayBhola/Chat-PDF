@@ -223,50 +223,58 @@ export default function SettingsClient({ email, isPro, expiryDate, chatCount, ha
   };
 
   return (
-    <div className="flex flex-col md:flex-row gap-8 text-foreground items-start">
+    <div className="flex flex-col items-start gap-5 text-foreground lg:flex-row lg:gap-7">
         {/* Sidebar Navigation */}
-      <div className="w-full md:w-72 space-y-3 pr-2 md:pr-6 shrink-0">
-        <div className="flex flex-col gap-2">
+      <div className="w-full shrink-0 lg:w-60">
+        <div role="group" aria-label="Settings sections" className="grid grid-cols-2 gap-1.5 rounded-2xl border border-border bg-card p-1.5 shadow-sm lg:flex lg:flex-col lg:rounded-xl lg:p-2">
           <button
+            type="button"
+            aria-pressed={activeTab === "account"}
             onClick={() => setActiveTab("account")}
             className={cn(
-              "w-full text-left px-5 py-3 rounded-lg font-semibold transition-all duration-200 border cursor-pointer",
+              "min-w-0 min-h-10 rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition-all duration-200 cursor-pointer sm:px-3.5 sm:text-sm lg:w-full",
               activeTab === "account" 
-                ? "bg-primary text-primary-foreground border-primary shadow-sm" 
-                : "bg-card text-foreground border-border hover:bg-muted/80 hover:border-muted-foreground/30"
+                ? "border-primary/20 bg-primary/10 text-primary"
+                : "border-transparent bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
             Account Management
           </button>
           <button
+            type="button"
+            aria-pressed={activeTab === "interface"}
             onClick={() => setActiveTab("interface")}
             className={cn(
-              "w-full text-left px-5 py-3 rounded-lg font-semibold transition-all duration-200 border cursor-pointer",
+              "min-w-0 min-h-10 rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition-all duration-200 cursor-pointer sm:px-3.5 sm:text-sm lg:w-full",
               activeTab === "interface" 
-                ? "bg-primary text-primary-foreground border-primary shadow-sm" 
-                : "bg-card text-foreground border-border hover:bg-muted/80 hover:border-muted-foreground/30"
+                ? "border-primary/20 bg-primary/10 text-primary"
+                : "border-transparent bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
             Interface Preferences
           </button>
           <button
+            type="button"
+            aria-pressed={activeTab === "appearance"}
             onClick={() => setActiveTab("appearance")}
             className={cn(
-              "w-full text-left px-5 py-3 rounded-lg font-semibold transition-all duration-200 border cursor-pointer",
+              "min-w-0 min-h-10 rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition-all duration-200 cursor-pointer sm:px-3.5 sm:text-sm lg:w-full",
               activeTab === "appearance"
-                ? "bg-primary text-primary-foreground border-primary shadow-sm"
-                : "bg-card text-foreground border-border hover:bg-muted/80 hover:border-muted-foreground/30"
+                ? "border-primary/20 bg-primary/10 text-primary"
+                : "border-transparent bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
             Appearance
           </button>
           <button
+            type="button"
+            aria-pressed={activeTab === "subscription"}
             onClick={() => setActiveTab("subscription")}
             className={cn(
-              "w-full text-left px-5 py-3 rounded-lg font-semibold transition-all duration-200 border cursor-pointer",
+              "min-w-0 min-h-10 rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition-all duration-200 cursor-pointer sm:px-3.5 sm:text-sm lg:w-full",
               activeTab === "subscription" 
-                ? "bg-primary text-primary-foreground border-primary shadow-sm" 
-                : "bg-card text-foreground border-border hover:bg-muted/80 hover:border-muted-foreground/30"
+                ? "border-primary/20 bg-primary/10 text-primary"
+                : "border-transparent bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
             Subscription Details
@@ -275,7 +283,7 @@ export default function SettingsClient({ email, isPro, expiryDate, chatCount, ha
       </div>
 
       {/* Content Area */}
-      <div className="flex-1 w-full bg-card shadow-sm border border-border rounded-2xl p-6 md:p-8">
+      <div aria-label={`${activeTab} settings`} className="app-panel min-w-0 flex-1 w-full rounded-2xl p-4 sm:p-6 lg:p-8">
         
         {/* Account Tab */}
         {activeTab === "account" && (
