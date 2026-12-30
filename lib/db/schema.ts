@@ -59,6 +59,13 @@ export const messages = pgTable("messages", {
   createdAtIdx: index("messages_created_at_idx").on(table.createdAt),
 }));
 
+export const chatContextSummaries = pgTable("chat_context_summaries", {
+  chatId: uuid("chat_id").primaryKey().references(() => chats.id, { onDelete: "cascade" }),
+  summary: text("summary").notNull(),
+  summarizedThrough: timestamp("summarized_through").notNull(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 export const notes = pgTable("notes", {
   id: uuid("id").primaryKey(),
   chatId: uuid("chat_id")

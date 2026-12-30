@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { messages, chats } from "@/lib/db/schema";
+import { chatContextSummaries, messages, chats } from "@/lib/db/schema";
 import { eq, and } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
@@ -29,6 +29,11 @@ export async function POST(req: Request) {
     }
 
     await db.delete(messages).where(eq(messages.chatsId, chatId));
+    try {
+      await db.delete(chatContextSummaries).where(eq(chatContextSummaries.chatId, chatId));
+    } catch (error) {
+      console.warn("Could not clear compacted chat context; apply the chat context migration", error instanceof Error ? error.message : "unknown error");
+    }
     
     return NextResponse.json({ success: true });
   } catch (error) {

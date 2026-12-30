@@ -12,7 +12,7 @@ import { dbMessageToUIMessage } from "@/lib/message-mapper";
 import { cn } from "@/lib/utils";
 import { FiGlobe } from "react-icons/fi";
 import { FaArrowUp } from "react-icons/fa";
-import { LuLoaderCircle, LuArrowUp, LuChevronsDown } from "react-icons/lu";
+import { LuLoaderCircle, LuChevronsDown } from "react-icons/lu";
 import { IoSparklesOutline } from "react-icons/io5";
 import { useRouter } from "next/navigation";
 
@@ -69,7 +69,6 @@ export default function ChatComponent({
   }, [pdfStatus, router]);
 
   // Scroll navigation state
-  const [showScrollTop, setShowScrollTop] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [isAutoScrollEnabled, setIsAutoScrollEnabled] = useState(true);
 
@@ -77,10 +76,8 @@ export default function ChatComponent({
     const el = containerRef.current;
     if (!el) return;
     const { scrollTop, scrollHeight, clientHeight } = el;
-    const distanceFromTop = scrollTop;
     const distanceFromBottom = scrollHeight - scrollTop - clientHeight;
 
-    setShowScrollTop(distanceFromTop > 300);
     setShowScrollBottom(distanceFromBottom > 150);
     setIsAutoScrollEnabled(distanceFromBottom <= 150);
   }, []);
@@ -91,10 +88,6 @@ export default function ChatComponent({
     el.addEventListener("scroll", handleScroll, { passive: true });
     return () => el.removeEventListener("scroll", handleScroll);
   }, [handleScroll]);
-
-  const scrollToTop = () => {
-    containerRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-  };
 
   const scrollToBottom = () => {
     const el = containerRef.current;
@@ -328,17 +321,8 @@ export default function ChatComponent({
         </div>
       </div>
 
-      {/* Scroll Navigation Buttons */}
+      {/* Scroll to latest message */}
       <div className="absolute right-4 bottom-28 z-20 flex flex-col gap-2">
-        {showScrollTop && (
-          <button
-            onClick={scrollToTop}
-            className="p-2.5 rounded-full bg-background border border-border shadow-md text-muted-foreground hover:text-foreground hover:bg-muted transition-all duration-200 animate-in fade-in zoom-in-75 active:scale-90 cursor-pointer"
-            title="Scroll to top"
-          >
-            <LuArrowUp className="w-4 h-4" />
-          </button>
-        )}
         {showScrollBottom && (
           <button
             onClick={scrollToBottom}

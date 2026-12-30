@@ -7,6 +7,7 @@ type Provider = "gemini" | "groq" | "openrouter";
 type Order = [Provider, Provider, Provider];
 type Usage = {
   requests: number;
+  lastSuccessfulAt: string | null;
   limit: number | null;
   model: string;
   tokensMinute: number;
@@ -46,13 +47,65 @@ const providerInfo: Record<Provider, { name: string; shortName: string; descript
   openrouter: { name: "OpenRouter", shortName: "OpenRouter", description: "Llama 3.3 70B · Free" },
 };
 const emptyUsage: UsageByProvider = {
-  gemini: { requests: 0, limit: 500, model: "gemini-3.5-flash-lite", tokensMinute: 0, tokensToday: 0, tokensMinuteLimit: null, tokensDayLimit: null, tokenMetric: "input" },
-  groq: { requests: 0, limit: 100, model: "openai/gpt-oss-120b", tokensMinute: 0, tokensToday: 0, tokensMinuteLimit: 8000, tokensDayLimit: 200000, tokenMetric: "total" },
-  openrouter: { requests: 0, limit: null, model: "meta-llama/llama-3.3-70b-instruct:free", tokensMinute: 0, tokensToday: 0, tokensMinuteLimit: null, tokensDayLimit: null, tokenMetric: "total" },
+  gemini: { requests: 0, lastSuccessfulAt: null, limit: 500, model: "gemini-3.5-flash-lite", tokensMinute: 0, tokensToday: 0, tokensMinuteLimit: null, tokensDayLimit: null, tokenMetric: "input" },
+  groq: { requests: 0, lastSuccessfulAt: null, limit: 100, model: "openai/gpt-oss-120b", tokensMinute: 0, tokensToday: 0, tokensMinuteLimit: 8000, tokensDayLimit: 200000, tokenMetric: "total" },
+  openrouter: { requests: 0, lastSuccessfulAt: null, limit: null, model: "meta-llama/llama-3.3-70b-instruct:free", tokensMinute: 0, tokensToday: 0, tokensMinuteLimit: null, tokensDayLimit: null, tokenMetric: "total" },
 };
 
 function sameOrder(left: Order, right: Order) {
   return left.every((provider, index) => provider === right[index]);
+}
+
+function UsageProgress({ used, limit, label }: { used: number; limit: number | null; label: string }) {
+  if (limit === null || limit <= 0) return null;
+  const percent = Math.min(100, Math.max(0, (used / limit) * 100));
+  return <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-border/70" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)}>
+    <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${percent}%` }} />
+  </div>;
+}
+
+function parseDurationSeconds(value: string | null) {
+  if (!value) return null;
+  const pattern = /(\d+(?:\.\d+)?)(ms|s|m|h|d)/g;
+  const units: Record<string, number> = { ms: 0.001, s: 1, m: 60, h: 3600, d: 86400 };
+  let total = 0;
+  let matched = false;
+  for (const part of value.matchAll(pattern)) {
+    matched = true;
+    total += Number(part[1]) * units[part[2]];
+  }
+  return matched ? total : null;
+}
+
+function liveReset(value: string | null, updatedAt: string | undefined, now: number) {
+  const duration = parseDurationSeconds(value);
+  const sampledAt = updatedAt ? Date.parse(updatedAt) : NaN;
+  if (duration === null || !Number.isFinite(sampledAt)) {
+    return { text: value || "Not reported", expired: false };
+  }
+  const remaining = Math.max(0, Math.ceil(duration - Math.max(0, now - sampledAt) / 1000));
+  if (remaining === 0) return { text: "reset passed · waiting for a new sample", expired: true };
+  const days = Math.floor(remaining / 86400);
+  const hours = Math.floor((remaining % 86400) / 3600);
+  const minutes = Math.floor((remaining % 3600) / 60);
+  const seconds = remaining % 60;
+  const text = days ? `${days}d${hours ? `${hours}h` : ""}`
+    : hours ? `${hours}h${minutes ? `${minutes}m` : ""}`
+    : minutes ? `${minutes}m${seconds}s`
+    : `${seconds}s`;
+  return { text, expired: false };
+}
+
+function snapshotAge(updatedAt: string, now: number) {
+  const sampledAt = Date.parse(updatedAt);
+  if (!Number.isFinite(sampledAt)) return "sample time unavailable";
+  const seconds = Math.max(0, Math.floor((now - sampledAt) / 1000));
+  if (seconds < 10) return "sampled just now";
+  if (seconds < 60) return `sampled ${seconds}s ago`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `sampled ${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  return `sampled ${hours}h ${minutes % 60}m ago`;
 }
 
 export default function ModelRoutingControl() {
@@ -61,24 +114,44 @@ export default function ModelRoutingControl() {
   const [usage, setUsage] = useState<UsageByProvider>(emptyUsage);
   const [openrouterKeyUsage, setOpenrouterKeyUsage] = useState<OpenRouterKeyUsage>({ configured: false });
   const [groqRateLimitSnapshot, setGroqRateLimitSnapshot] = useState<GroqRateLimitSnapshot>(null);
+  const [now, setNow] = useState(() => Date.now());
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const dirty = !sameOrder(order, savedOrder);
 
   useEffect(() => {
-    fetch("/api/admin/model-routing", { cache: "no-store" }).then(async (response) => {
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Could not load provider routing.");
-      const nextOrder = data.order as Order;
-      setOrder(nextOrder);
-      setSavedOrder(nextOrder);
-      setUsage(data.usage);
-      setOpenrouterKeyUsage(data.openrouterKeyUsage);
-      setGroqRateLimitSnapshot(data.groqRateLimitSnapshot || null);
-    }).catch((error) => {
-      setMessage(error instanceof Error ? error.message : "Could not load provider routing.");
-    }).finally(() => setLoading(false));
+    let active = true;
+    let initialized = false;
+    const refresh = async () => {
+      try {
+        const response = await fetch("/api/admin/model-routing", { cache: "no-store" });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Could not load provider routing.");
+        if (!active) return;
+        if (!initialized) {
+          const nextOrder = data.order as Order;
+          setOrder(nextOrder);
+          setSavedOrder(nextOrder);
+          initialized = true;
+        }
+        setUsage(data.usage);
+        setOpenrouterKeyUsage(data.openrouterKeyUsage);
+        setGroqRateLimitSnapshot(data.groqRateLimitSnapshot || null);
+      } catch (error) {
+        if (active && !initialized) setMessage(error instanceof Error ? error.message : "Could not load provider routing.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void refresh();
+    const refreshTimer = window.setInterval(() => void refresh(), 30_000);
+    const clockTimer = window.setInterval(() => setNow(Date.now()), 1_000);
+    return () => {
+      active = false;
+      window.clearInterval(refreshTimer);
+      window.clearInterval(clockTimer);
+    };
   }, []);
 
   function move(providerIndex: number, direction: -1 | 1) {
@@ -143,8 +216,6 @@ export default function ModelRoutingControl() {
           {order.map((provider, index) => {
             const info = providerInfo[provider];
             const metrics = usage[provider];
-            const requestPercent = metrics.limit ? Math.min(100, Math.round((metrics.requests / metrics.limit) * 100)) : null;
-            const tokenPercent = metrics.tokensMinuteLimit ? Math.min(100, Math.round((metrics.tokensMinute / metrics.tokensMinuteLimit) * 100)) : null;
             const position = index === 0 ? "Primary" : `Fallback ${index}`;
 
             return (
@@ -176,13 +247,13 @@ export default function ModelRoutingControl() {
                 <div className="mt-3 grid gap-2 border-t border-border/70 pt-3 sm:grid-cols-3">
                   <div className="rounded-lg bg-muted/45 px-3 py-2.5">
                     <div className="flex items-center justify-between gap-3 text-xs">
-                      <span className="text-muted-foreground">Requests today{metrics.limit === null ? " · no fixed cap" : ""}</span>
+                      <span className="text-muted-foreground">Requests today{metrics.limit === null ? " · no fixed cap" : provider === "gemini" ? " · reference cap" : ""}</span>
                       <span className="font-medium tabular-nums text-foreground">
                         {metrics.requests.toLocaleString()}{metrics.limit === null ? "" : ` / ${metrics.limit.toLocaleString()}`}
                       </span>
                     </div>
-                    {requestPercent !== null && <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary/75 transition-[width]" style={{ width: `${requestPercent}%` }} /></div>}
-                    {requestPercent === null && <p className="mt-1 text-[10px] text-muted-foreground">Free-model quota is shown below; this count is usage from this project only.</p>}
+                    {metrics.limit !== null && <UsageProgress used={metrics.requests} limit={metrics.limit} label={`${info.shortName} project requests today`} />}
+                    {metrics.limit === null && <p className="mt-1 text-[10px] text-muted-foreground">Free-model quota is shown below; this count is usage from this project only.</p>}
                   </div>
                   <div className="rounded-lg bg-muted/45 px-3 py-2.5">
                     <div className="flex items-center justify-between gap-3 text-xs">
@@ -198,12 +269,12 @@ export default function ModelRoutingControl() {
                         {metrics.tokensMinute.toLocaleString()}{metrics.tokensMinuteLimit === null ? "" : ` / ${metrics.tokensMinuteLimit.toLocaleString()}`}
                       </span>
                     </div>
-                    {tokenPercent !== null && <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary/75 transition-[width]" style={{ width: `${tokenPercent}%` }} /></div>}
+                    <UsageProgress used={metrics.tokensMinute} limit={metrics.tokensMinuteLimit} label={`${info.shortName} tokens used this minute`} />
                   </div>
                 </div>
                 {provider === "openrouter" && <OpenRouterBudget usage={openrouterKeyUsage} />}
-                {provider === "groq" && <GroqQuota snapshot={groqRateLimitSnapshot} />}
-                {provider === "gemini" && <GeminiQuota />}
+                {provider === "groq" && <GroqQuota snapshot={groqRateLimitSnapshot} lastSuccessfulAt={metrics.lastSuccessfulAt} now={now} />}
+                {provider === "gemini" && <GeminiQuota usage={metrics} />}
               </article>
             );
           })}
@@ -227,25 +298,36 @@ export default function ModelRoutingControl() {
   );
 }
 
-function GroqQuota({ snapshot }: { snapshot: GroqRateLimitSnapshot }) {
+function GroqQuota({ snapshot, lastSuccessfulAt, now }: { snapshot: GroqRateLimitSnapshot; lastSuccessfulAt: string | null; now: number }) {
   const number = (value: number | null) => value === null ? "Not reported" : value.toLocaleString();
+  const requestReset = liveReset(snapshot?.requestReset ?? null, snapshot?.updatedAt, now);
+  const tokenReset = liveReset(snapshot?.tokenReset ?? null, snapshot?.updatedAt, now);
+  const tokenSampleIsCurrent = !!snapshot && !tokenReset.expired;
+  const successfulAfterSample = !!snapshot && !!lastSuccessfulAt && Date.parse(lastSuccessfulAt) > Date.parse(snapshot.updatedAt) + 30_000;
   return <div className="mt-2 rounded-lg border border-border bg-background/70 px-3 py-3">
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div>
         <p className="text-xs font-semibold">Groq organization limits</p>
         <p className="mt-0.5 text-[10px] text-muted-foreground">Shared across keys in your Groq organization · values from the latest successful Groq response</p>
       </div>
-      <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-medium text-muted-foreground">{snapshot ? `Updated ${new Date(snapshot.updatedAt).toLocaleTimeString()}` : "Waiting for first response"}</span>
+      <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-medium text-muted-foreground">{snapshot ? snapshotAge(snapshot.updatedAt, now) : "Waiting for first response"}</span>
     </div>
+    <p className="mt-2 text-[10px] leading-4 text-muted-foreground">
+      {successfulAfterSample
+        ? `The latest successful Groq response was ${snapshotAge(lastSuccessfulAt!, now).replace("sampled ", "")} ago, but its quota headers were not saved.`
+        : lastSuccessfulAt
+          ? `Last successful Groq response in this app: ${snapshotAge(lastSuccessfulAt, now).replace("sampled ", "")} ago. Chats handled by another provider do not refresh this sample.`
+          : "No successful Groq response has been recorded in this app yet."}
+    </p>
     <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-      <div className="rounded-md bg-muted/50 px-2.5 py-2"><span className="block text-[10px] text-muted-foreground">Requests remaining today</span><span className="mt-0.5 block font-semibold tabular-nums">{number(snapshot?.requestsRemaining ?? null)}{snapshot?.requestLimit === null || snapshot?.requestLimit === undefined ? "" : ` / ${snapshot.requestLimit.toLocaleString()}`}</span><span className="mt-0.5 block text-[10px] text-muted-foreground">Reset: {snapshot?.requestReset || "Not reported"}</span></div>
-      <div className="rounded-md bg-muted/50 px-2.5 py-2"><span className="block text-[10px] text-muted-foreground">Tokens remaining this minute</span><span className="mt-0.5 block font-semibold tabular-nums">{number(snapshot?.tokensRemaining ?? null)}{snapshot?.tokenLimit === null || snapshot?.tokenLimit === undefined ? "" : ` / ${snapshot.tokenLimit.toLocaleString()}`}</span><span className="mt-0.5 block text-[10px] text-muted-foreground">Reset: {snapshot?.tokenReset || "Not reported"}</span></div>
+      <div className="rounded-md bg-muted/50 px-2.5 py-2"><span className="block text-[10px] text-muted-foreground">Request quota status</span><span className="mt-0.5 block font-semibold tabular-nums">{!snapshot ? "No Groq quota sample yet" : requestReset.expired ? "Last sample’s reset time has passed" : `Last sample resets in ${requestReset.text}`}</span><span className="mt-1 block text-[10px] text-muted-foreground">Last observed limit: {number(snapshot?.requestLimit ?? null)} requests per day</span></div>
+      <div className="rounded-md bg-muted/50 px-2.5 py-2"><span className="block text-[10px] text-muted-foreground">Tokens remaining this minute</span><span className="mt-0.5 block font-semibold tabular-nums">{tokenSampleIsCurrent && snapshot ? `${number(snapshot.tokensRemaining)}${snapshot.tokenLimit === null ? "" : ` / ${snapshot.tokenLimit.toLocaleString()}`}` : "No current sample"}</span><span className="mt-1 block text-[10px] text-muted-foreground">{!snapshot ? "Waiting for a successful Groq response" : tokenReset.expired ? "Last sample’s token window has passed" : `Last sample resets in ${tokenReset.text}`}</span></div>
     </div>
     <p className="mt-2 text-[10px] leading-4 text-muted-foreground">Groq does not include organization spend totals in these response headers. <a className="font-medium text-primary underline-offset-2 hover:underline" href="https://console.groq.com/docs/spend-limits" target="_blank" rel="noreferrer">View Groq spend limits</a></p>
   </div>;
 }
 
-function GeminiQuota() {
+function GeminiQuota({ usage }: { usage: Usage }) {
   return <div className="mt-2 rounded-lg border border-border bg-background/70 px-3 py-3">
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div>
@@ -257,6 +339,9 @@ function GeminiQuota() {
     <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
       <div className="rounded-md bg-muted/50 px-2.5 py-2"><span className="block text-[10px] text-muted-foreground">Account-wide usage</span><span className="mt-0.5 block font-semibold">Not available through the Gemini API</span></div>
       <div className="rounded-md bg-muted/50 px-2.5 py-2"><span className="block text-[10px] text-muted-foreground">Current quota</span><span className="mt-0.5 block font-semibold">Check active project limits</span></div>
+    </div>
+    <div className="mt-2 rounded-md bg-muted/50 px-2.5 py-2 text-xs">
+      <div className="flex items-center justify-between gap-3"><span className="text-[10px] text-muted-foreground">This app · requests against configured reference</span><span className="font-semibold tabular-nums">{usage.requests.toLocaleString()} / {usage.limit?.toLocaleString() ?? "No reference"}</span></div>
     </div>
     <p className="mt-2 text-[10px] leading-4 text-muted-foreground">Project requests and tokens used by this app are shown above. Google provides active quota and account usage in AI Studio. <a className="font-medium text-primary underline-offset-2 hover:underline" href="https://aistudio.google.com/usage?timeRange=last-28-days&tab=rate-limit" target="_blank" rel="noreferrer">Open Gemini usage & limits</a></p>
   </div>;
@@ -288,7 +373,7 @@ function OpenRouterBudget({ usage }: { usage: OpenRouterKeyUsage }) {
       <div className="rounded-md bg-muted/50 px-2.5 py-2"><span className="block text-[10px] text-muted-foreground">Budget remaining</span><span className="mt-0.5 block font-semibold tabular-nums">{budgetRemaining === null ? "No key cap" : `${money(budgetRemaining)}${budgetLimit === null ? "" : ` / ${money(budgetLimit)}`}`}</span></div>
     </div>
     <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-      <div className="rounded-md bg-muted/50 px-2.5 py-2"><span className="block text-[10px] text-muted-foreground">Free-model requests today (UTC)</span><span className="mt-0.5 block font-semibold tabular-nums">{usage.freeModelRequests ? `${usage.freeModelRequests.used.toLocaleString()} / ${usage.freeModelRequests.limit.toLocaleString()}` : "Not reported"}</span></div>
+      <div className="rounded-md bg-muted/50 px-2.5 py-2"><span className="block text-[10px] text-muted-foreground">Free-model requests today (UTC)</span><span className="mt-0.5 block font-semibold tabular-nums">{usage.freeModelRequests ? `${usage.freeModelRequests.used.toLocaleString()} / ${usage.freeModelRequests.limit.toLocaleString()}` : "Not reported"}</span>{usage.freeModelRequests && <UsageProgress used={usage.freeModelRequests.used} limit={usage.freeModelRequests.limit} label="OpenRouter free-model requests used today" />}</div>
       <div className="rounded-md bg-muted/50 px-2.5 py-2"><span className="block text-[10px] text-muted-foreground">Free-model requests remaining</span><span className="mt-0.5 block font-semibold tabular-nums">{usage.freeModelRequests ? usage.freeModelRequests.remaining.toLocaleString() : "Not reported"} <span className="font-normal text-muted-foreground">· 20/min public cap</span></span></div>
     </div>
   </div>;

@@ -86,6 +86,7 @@ export async function GET() {
   try {
     const [usage, order, openrouterKeyUsage, groqRateLimitSnapshot] = await Promise.all([db.execute(sql`SELECT provider,
       count(*) FILTER (WHERE created_at >= date_trunc('day', now()))::int AS requests,
+      max(created_at) FILTER (WHERE input_tokens + output_tokens > 0) AS last_successful_at,
       COALESCE(sum(input_tokens) FILTER (WHERE created_at >= now() - interval '1 minute'), 0)::bigint AS input_tokens_minute,
       COALESCE(sum(input_tokens + output_tokens) FILTER (WHERE created_at >= now() - interval '1 minute'), 0)::bigint AS total_tokens_minute,
       COALESCE(sum(input_tokens + output_tokens) FILTER (WHERE created_at >= date_trunc('day', now())), 0)::bigint AS total_tokens_today
@@ -96,6 +97,7 @@ export async function GET() {
       const row = counts.get(provider);
       return {
         requests: Number(row?.requests || 0),
+        lastSuccessfulAt: row?.last_successful_at ?? null,
         limit: config.freeRpdReference ?? null,
         model: config.modelId,
         tokensMinute: Number(config.tokenMetric === "input" ? row?.input_tokens_minute || 0 : row?.total_tokens_minute || 0),
@@ -111,7 +113,7 @@ export async function GET() {
       usage: { gemini: metrics("gemini"), groq: metrics("groq"), openrouter: metrics("openrouter") },
       openrouterKeyUsage,
       groqRateLimitSnapshot,
-    });
+    }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch (error) {
     console.error("Unable to load provider usage; admin migrations may be missing", error);
     return NextResponse.json({ error: "Admin settings tables are missing. Run npx tsx scripts/setup-admin.ts with DATABASE_URL configured." }, { status: 503 });

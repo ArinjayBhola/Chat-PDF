@@ -35,10 +35,14 @@ export async function getContext(query: string, fileKey: string) {
   const seen = new Set<string>();
   const docs: string[] = [];
   for (const match of qualifyingDocs) {
-    const text = (match.metadata as Metadata).text;
+    const metadata = match.metadata as Metadata;
+    const text = metadata.text;
     if (!text || seen.has(text)) continue;
     seen.add(text);
-    docs.push(text);
+    const pageLabel = Number.isFinite(Number(metadata.pageNumber)) && Number(metadata.pageNumber) > 0
+      ? `[Page ${Number(metadata.pageNumber)}] `
+      : "";
+    docs.push(`${pageLabel}${text}`);
   }
   return docs.join("\n").substring(0, 8000);
 }

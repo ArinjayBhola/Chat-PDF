@@ -372,3 +372,7 @@ Remote subscriptions are cancelled before deleting the local subscription row. P
 After external cleanup succeeds, a single database transaction removes documents, messages, notes (including collaborator notes on the deleted documents and the user's notes/messages elsewhere), comparisons and their messages (including comparisons referencing deleted documents), folders, auth links, OTPs, subscriptions, analytics, processing/upload records and access logs attributed to the removed user. A separate admin completion event records the administrator without retaining the deleted user's ID/email.
 
 Run `npx tsx scripts/setup-admin.ts` to apply `0005_account_deletion.sql` before deploying. Database integration tests create only synthetic test accounts and remove them in the same transaction: `npx tsx --test tests/account-deletion.integration.ts`.
+
+### Long conversation context
+
+Long chats keep the 20 most recent messages verbatim. When 12 or more older messages are outside that window, the server compacts those turns into a per-chat summary before generating the next answer. The summary is also used to make document retrieval aware of earlier discussion. Clear Chat removes the summary, and deleting a chat removes it through the database foreign key. Before deploying, run `npx tsx scripts/setup-admin.ts` to apply `0009_chat_context_summaries.sql`.

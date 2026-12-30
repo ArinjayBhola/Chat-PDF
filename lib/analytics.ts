@@ -48,6 +48,17 @@ export async function recordGroqRateLimitSnapshot(headers: Record<string, string
  } catch { console.error("Groq rate limit snapshot write failed"); }
 }
 
+export async function recordGroqRateLimitSnapshotFromError(error: unknown) {
+ if (!error || typeof error !== "object" || !("responseHeaders" in error)) return;
+ const responseHeaders = (error as { responseHeaders?: unknown }).responseHeaders;
+ if (!responseHeaders || typeof responseHeaders !== "object") return;
+ const headers = Object.fromEntries(
+  Object.entries(responseHeaders).filter((entry): entry is [string, string] => typeof entry[1] === "string")
+   .map(([key, value]) => [key.toLowerCase(), value]),
+ );
+ await recordGroqRateLimitSnapshot(headers);
+}
+
 export async function recordProviderError(provider: string, model: string, feature: string, error: unknown) {
  try { await db.execute(sql`INSERT INTO provider_errors(id,provider,model,feature,category) VALUES (${crypto.randomUUID()},${provider},${model},${feature},${providerErrorCategory(error)})`); }
  catch { console.error("Provider error analytics write failed"); }
