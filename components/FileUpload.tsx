@@ -10,6 +10,7 @@ import toast from "react-hot-toast";
 import { useRouter } from "next/navigation";
 import { FaInbox } from "react-icons/fa";
 import { useOptionalChatWorkspace } from "@/components/providers/ChatWorkspaceContext";
+import { showFreeUploadLimitToast } from "@/components/UploadLimitToast";
 
 type Props = {
   isPro: boolean;
@@ -33,6 +34,10 @@ const FileUpload = ({ isPro, chatCount, children }: Props) => {
     },
   });
 
+  const isFreeLimitReached = !isPro && chatCount >= 3;
+  const isUploading = uploading || isPending || Boolean(workspace?.uploadInProgress);
+  const isDisabled = isFreeLimitReached || isUploading;
+
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     accept: {
       "application/pdf": [".pdf"],
@@ -49,8 +54,16 @@ const FileUpload = ({ isPro, chatCount, children }: Props) => {
       "image/webp": [".webp"],
     },
     maxFiles: 1,
+    noClick: isDisabled,
+    noKeyboard: isDisabled,
     onDrop: async (acceptedFiles) => {
+      if (isFreeLimitReached) {
+        showFreeUploadLimitToast();
+        return;
+      }
+      if (isUploading) return;
       const file = acceptedFiles[0];
+      if (!file) return;
       if (file.size > 10 * 1024 * 1024) {
         toast.error("File size should be less than 10MB");
         return;
@@ -82,15 +95,10 @@ const FileUpload = ({ isPro, chatCount, children }: Props) => {
     },
   });
 
-  // Check upload limit
-  const isFreeLimitReached = !isPro && chatCount >= 3;
-  const isUploading = uploading || isPending || Boolean(workspace?.uploadInProgress);
-  const isDisabled = isFreeLimitReached || isUploading;
-
   if (children) {
     return (
-      <div {...(isDisabled ? {} : getRootProps())} className="w-full">
-        {!isDisabled && <input {...getInputProps()} />}
+      <div {...getRootProps({ onClick: () => { if (isFreeLimitReached && !isUploading) showFreeUploadLimitToast(); }, onKeyDown: (event) => { if (isFreeLimitReached && !isUploading && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); showFreeUploadLimitToast(); } } })} className="w-full">
+        <input {...getInputProps({ disabled: isDisabled })} />
         {children({ isUploading, isDragActive, isDisabled })}
       </div>
     );
@@ -99,16 +107,18 @@ const FileUpload = ({ isPro, chatCount, children }: Props) => {
   return (
     <div className="w-full">
       <div
-        {...(isFreeLimitReached || isUploading ? {} : getRootProps())}
+        {...getRootProps({ role: isFreeLimitReached ? "button" : undefined, tabIndex: isFreeLimitReached ? 0 : undefined, "aria-label": isFreeLimitReached ? "Free upload limit reached. Upgrade to Pro to upload more." : undefined, onClick: () => { if (isFreeLimitReached && !isUploading) showFreeUploadLimitToast(); }, onKeyDown: (event) => { if (isFreeLimitReached && !isUploading && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); showFreeUploadLimitToast(); } } })}
         className={`group relative flex flex-col items-center justify-center rounded-2xl border border-dashed py-12 transition-colors duration-200
           ${
-            isFreeLimitReached || isUploading
-              ? "border-border bg-muted/30 cursor-default"
+            isFreeLimitReached
+              ? "border-primary/25 bg-primary/[0.03] cursor-pointer hover:border-primary/45 hover:bg-primary/[0.06]"
+              : isUploading
+              ? "border-border bg-muted/30 cursor-wait"
               : isDragActive
               ? "border-primary bg-primary/5 cursor-pointer"
               : "border-border bg-muted/20 hover:border-primary/60 hover:bg-primary/5 cursor-pointer"
           }`}>
-        {!(isFreeLimitReached || isUploading) && <input {...getInputProps()} />}
+        <input {...getInputProps({ disabled: isDisabled })} />
 
         {isUploading ? (
           <div className="flex flex-col items-center animate-in fade-in duration-300">

@@ -8,13 +8,14 @@ import SidebarHeader from "./SidebarHeader";
 import SidebarFooter from "./SidebarFooter";
 import FileUpload from "../FileUpload";
 import { RiLoader2Fill } from "react-icons/ri";
-import { LuGitCompareArrows, LuChevronDown, LuTrash2, LuFolderPlus } from "react-icons/lu";
+import { LuGitCompareArrows, LuChevronDown, LuTrash2, LuFolderPlus, LuLock } from "react-icons/lu";
 import { CompareDialog } from "../CompareDialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
+import { showFreeUploadLimitToast } from "@/components/UploadLimitToast";
 import SearchBar from "./SearchBar";
 import FolderList from "./FolderList";
 import CreateFolderDialog from "./CreateFolderDialog";
@@ -108,16 +109,20 @@ const ExpandedSidebar = memo(({ className, onToggle, chats, chatId, isPro, onDel
       <FileUpload
         isPro={isPro}
         chatCount={chats.length}>
-        {({ isUploading }) => (
+        {({ isUploading, isDisabled }) => (
           <Button
-            className="h-11 w-full justify-start rounded-xl px-3.5"
-            disabled={isUploading}>
+            className={cn("h-11 w-full justify-start rounded-xl px-3.5", isDisabled && !isUploading && "bg-primary text-primary-foreground hover:bg-primary/90")}
+            disabled={isUploading}
+            aria-disabled={isDisabled}
+            aria-label={isDisabled && !isUploading ? "Free upload limit reached. Upgrade to Pro to add another document." : undefined}
+            title={isDisabled && !isUploading ? "Free upload limit reached. Upgrade to Pro to add another document." : undefined}
+            onClick={() => {
+              if (isDisabled && !isUploading) showFreeUploadLimitToast();
+            }}>
             {isUploading ? (
               <RiLoader2Fill className="mr-2 w-4 h-4 animate-spin" />
-            ) : (
-              <FaPlus className="mr-2 w-4 h-4" />
-            )}
-            <span className="font-semibold">{isUploading ? "Uploading..." : "New Chat"}</span>
+            ) : isDisabled ? (<LuLock className="mr-2 h-4 w-4" />) : (<FaPlus className="mr-2 w-4 h-4" />)}
+            <span className="font-semibold">{isUploading ? "Uploading..." : isDisabled ? "Upload limit reached" : "New Chat"}</span>
           </Button>
         )}
       </FileUpload>
