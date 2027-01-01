@@ -34,7 +34,7 @@ export async function EngagementMonitoring() {
  count(*) FILTER (WHERE first_day+7<=today AND EXISTS (SELECT 1 FROM daily_activity_ist a WHERE a.user_id=c.user_id AND a.day=c.first_day+7)) AS retained7,
  count(*) FILTER (WHERE first_day+30<=today AND EXISTS (SELECT 1 FROM daily_activity_ist a WHERE a.user_id=c.user_id AND a.day=c.first_day+30)) AS retained30
  FROM cohorts c GROUP BY week ORDER BY week DESC LIMIT 12`)]);
- return <> <div className="grid gap-6 lg:grid-cols-2"><ActivityChart days={daily.rows.map(r => ({ day: String(r.day), users: Number(r.users) })).reverse()} />
+ return <> <div className="grid gap-6 2xl:grid-cols-2"><ActivityChart days={daily.rows.map(r => ({ day: String(r.day), users: Number(r.users) })).reverse()} />
  <section className="rounded-2xl border border-border bg-card p-4 shadow-sm"><h2 className="mb-2 text-lg font-semibold">Retention by first active week</h2><p className="mb-3 text-sm text-muted-foreground">Return activity on exactly day 1, 7 or 30 after a user's first tracked day. Historical IST activity is seeded from visit start times; visits spanning days cannot be reconstructed. Only users old enough for each interval enter its denominator. Pending means no eligible users.</p><Grid heads={["Cohort (IST)","Users","Day 1","Day 7","Day 30"]} rows={retention.rows.map(r=>[adminDate(r.week,false),String(r.users),percent(r.retained1,r.eligible1),percent(r.retained7,r.eligible7),percent(r.retained30,r.eligible30)])}/></section></div>
 </>;
 }
